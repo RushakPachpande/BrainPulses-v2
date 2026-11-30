@@ -6,11 +6,13 @@ import {
   requireOrgAccess,
   withTenantContext,
 } from '../../middleware/auth.js';
+import { confirmPasswordSchema } from '../../lib/verify-acting-password.js';
 import { validate } from '../../middleware/validate.js';
 import * as controller from './controller.js';
 import {
   bankListQuerySchema,
   bankQuestionParamsSchema,
+  bulkQuestionDeleteSchema,
   bulkQuestionStatusSchema,
   createBankSchema,
   createQuestionSchema,
@@ -60,6 +62,12 @@ banksRouter.post(
   validate({ params: idParamSchema, body: bulkQuestionStatusSchema }),
   controller.setQuestionsActive,
 );
+banksRouter.post(
+  '/:id/questions/bulk-delete',
+  requireOrgAccess('edit'),
+  validate({ params: idParamSchema, body: bulkQuestionDeleteSchema }),
+  controller.deleteQuestions,
+);
 banksRouter.get(
   '/:id/questions/sample.xlsx',
   requireOrgAccess('edit'),
@@ -77,6 +85,12 @@ banksRouter.patch(
   requireOrgAccess('edit'),
   validate({ params: bankQuestionParamsSchema, body: updateQuestionSchema }),
   controller.updateQuestion,
+);
+banksRouter.delete(
+  '/:id/questions/:questionId',
+  requireOrgAccess('edit'),
+  validate({ params: bankQuestionParamsSchema, body: confirmPasswordSchema }),
+  controller.deleteQuestion,
 );
 banksRouter.post(
   '/:id/import',

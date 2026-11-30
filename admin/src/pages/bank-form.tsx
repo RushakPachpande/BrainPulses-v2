@@ -19,7 +19,7 @@ import {
 import { FormPageSkeleton } from '@/components/loading-skeletons';
 import { RowActions } from '@/components/row-actions';
 import { AccountStatusPill } from '@/components/status-pill';
-import { useConfirm } from '@/components/use-confirm';
+import { confirmSensitiveDelete, useConfirm } from '@/components/use-confirm';
 import { Toolbar, type ToolbarFilter } from '@/components/toolbar';
 import { selectionMatches } from '@/lib/multi-select';
 import { ApiError } from '@/lib/api-client';
@@ -42,6 +42,8 @@ import {
 import {
   addBankQuestion,
   createQuestionBank,
+  deleteBankQuestion,
+  deleteBankQuestions,
   downloadBankQuestionsSample,
   exportBankQuestions,
   getQuestionBank,
@@ -102,7 +104,7 @@ export function BankFormPage({
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<string[]>([]);
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
-  const [bulkAction, setBulkAction] = useState<'activate' | 'deactivate' | null>(null);
+  const [bulkAction, setBulkAction] = useState<'activate' | 'deactivate' | 'delete' | null>(null);
   const [savingMeta, setSavingMeta] = useState(false);
   const [savingQuestion, setSavingQuestion] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -363,6 +365,60 @@ export function BankFormPage({
     }
   }
 
+  async function removeOne(item: BankQuestionItem) {
+    if (readOnly || !bankId) return;
+    const password = await confirmSensitiveDelete(confirm, {
+      title: 'Delete this question?',
+      description:
+        'Permanently removes the question from this bank. Questions with attempt responses cannot be deleted — deactivate them instead.',
+      confirmLabel: 'Delete question',
+    });
+    if (!password) return;
+    setSavingQuestion(true);
+    try {
+      await deleteBankQuestion(bankId, item.id, password);
+      toast.success('Question deleted.');
+      if (dialog && 'questionId' in dialog && dialog.questionId === item.id) closeDialog();
+      setSelected((prev) => {
+        if (!prev.has(item.id)) return prev;
+        const next = new Set(prev);
+        next.delete(item.id);
+        return next;
+      });
+      await reloadBank(bankId);
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : 'Could not delete question.');
+    } finally {
+      setSavingQuestion(false);
+    }
+  }
+
+  async function removeSelected() {
+    if (!bankId || readOnly || bulkAction || selected.size === 0) return;
+    const ids = [...selected];
+    const password = await confirmSensitiveDelete(confirm, {
+      title: ids.length === 1 ? 'Delete 1 question?' : `Delete ${ids.length} questions?`,
+      description:
+        'Permanently removes the selected questions from this bank. If any have attempt responses, none are deleted — deactivate those instead.',
+      confirmLabel: ids.length === 1 ? 'Delete question' : 'Delete questions',
+    });
+    if (!password) return;
+    setBulkAction('delete');
+    try {
+      const result = await deleteBankQuestions(bankId, ids, password);
+      toast.success(
+        result.deleted === 1 ? 'Question deleted.' : `${result.deleted} questions deleted.`,
+      );
+      setSelected(new Set());
+      await reloadBank(bankId);
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : 'Could not delete questions.');
+      await reloadBank(bankId);
+    } finally {
+      setBulkAction(null);
+    }
+  }
+
   function showImportResult(result: BankImportResult) {
     if (result.updates && result.updates.length > 0) {
       setPendingUpdates({
@@ -613,6 +669,14 @@ export function BankFormPage({
                             Deactivate{activeIds.length > 1 ? ` (${activeIds.length})` : ''}
                           </Button>
                         ) : null}
+                        <Button
+                          type="button"
+                          variant="destructive"
+                          disabled={Boolean(bulkAction)}
+                          onClick={() => void removeSelected()}
+                        >
+                          Delete{selected.size > 1 ? ` (${selected.size})` : ''}
+                        </Button>
                       </div>
                     ) : undefined
                   }
@@ -732,6 +796,7 @@ export function BankFormPage({
                                         ? { onClick: () => void setOneActive(item, false) }
                                         : undefined
                                     }
+                                    remove={{ onClick: () => void removeOne(item) }}
                                   />
                                 )}
                               </TableCell>

@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
 import { badRequest } from '../../lib/errors.js';
+import { verifyActingUserPassword } from '../../lib/verify-acting-password.js';
 import { userActor } from '../../middleware/auth.js';
 import * as service from './service.js';
 
@@ -86,6 +87,40 @@ export async function setQuestionsActive(req: Request, res: Response, next: Next
   try {
     const actor = userActor(req);
     const data = await service.setBankQuestionsActive(
+      actor.organizationId,
+      actor.userId,
+      actor,
+      req.params.id as string,
+      req.body,
+    );
+    res.json({ data });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function deleteQuestion(req: Request, res: Response, next: NextFunction) {
+  try {
+    const actor = userActor(req);
+    await verifyActingUserPassword(actor.userId, req.body.password as string);
+    await service.deleteBankQuestion(
+      actor.organizationId,
+      actor.userId,
+      actor,
+      req.params.id as string,
+      req.params.questionId as string,
+    );
+    res.status(204).send();
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function deleteQuestions(req: Request, res: Response, next: NextFunction) {
+  try {
+    const actor = userActor(req);
+    await verifyActingUserPassword(actor.userId, req.body.password as string);
+    const data = await service.deleteBankQuestions(
       actor.organizationId,
       actor.userId,
       actor,
