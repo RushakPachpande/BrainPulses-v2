@@ -57,7 +57,7 @@ import {
   type QuestionDraft,
 } from './bank-question-draft';
 import { BankQuestionDialog } from './bank-question-form';
-import { bankQuestionTypeLabel } from './bank-question-types';
+import { bankQuestionTypeLabel, typesForKind } from './bank-question-types';
 
 type DialogMode =
   | null
@@ -97,6 +97,7 @@ export function QuizQuestionsPanel({
   const [importing, setImporting] = useState(false);
   const [bulkAction, setBulkAction] = useState<'activate' | 'deactivate' | 'delete' | null>(null);
   const [statusFilter, setStatusFilter] = useState<string[]>([]);
+  const [typeFilter, setTypeFilter] = useState<string[]>([]);
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [dialog, setDialog] = useState<DialogMode>(null);
@@ -144,6 +145,9 @@ export function QuizQuestionsPanel({
       if (!selectionMatches(statusFilter, isQuestionActive(item) ? 'Active' : 'Inactive')) {
         return false;
       }
+      if (!selectionMatches(typeFilter, item.type)) {
+        return false;
+      }
       if (!q) return true;
       return (
         item.question.toLowerCase().includes(q) ||
@@ -151,7 +155,7 @@ export function QuizQuestionsPanel({
         item.type.toLowerCase().includes(q)
       );
     });
-  }, [questions, search, statusFilter]);
+  }, [questions, search, statusFilter, typeFilter]);
 
   const size = Number(pageSize);
   const pageCount = Math.max(1, Math.ceil(filteredQuestions.length / size));
@@ -174,6 +178,12 @@ export function QuizQuestionsPanel({
       options: ['Active', 'Inactive'],
       values: statusFilter,
       onValuesChange: setStatusFilter,
+    },
+    {
+      name: 'Type',
+      options: [...typesForKind(kind)],
+      values: typeFilter,
+      onValuesChange: setTypeFilter,
     },
   ];
 

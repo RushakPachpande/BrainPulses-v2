@@ -67,7 +67,7 @@ import { BankQuestionDialog } from './bank-question-form';
 import { useLeaveGuard } from '@/hooks/use-leave-guard';
 import { useOrgId } from '@/hooks/use-org-id';
 import { adminQueryKeys } from '@/lib/query-keys';
-import { bankQuestionTypeLabel, isQuizAllowedType } from './bank-question-types';
+import { bankQuestionTypeLabel, isQuizAllowedType, typesForKind } from './bank-question-types';
 
 type DialogMode =
   | null
@@ -103,6 +103,7 @@ export function BankFormPage({
   const [questions, setQuestions] = useState<BankQuestionItem[]>([]);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<string[]>([]);
+  const [typeFilter, setTypeFilter] = useState<string[]>([]);
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [bulkAction, setBulkAction] = useState<'activate' | 'deactivate' | 'delete' | null>(null);
   const [savingMeta, setSavingMeta] = useState(false);
@@ -178,6 +179,9 @@ export function BankFormPage({
       if (!selectionMatches(statusFilter, isQuestionActive(item) ? 'Active' : 'Inactive')) {
         return false;
       }
+      if (!selectionMatches(typeFilter, item.type)) {
+        return false;
+      }
       if (!q) return true;
       return (
         item.question.toLowerCase().includes(q) ||
@@ -185,7 +189,7 @@ export function BankFormPage({
         item.type.toLowerCase().includes(q)
       );
     });
-  }, [questions, search, statusFilter]);
+  }, [questions, search, statusFilter, typeFilter]);
 
   const filteredIds = filteredQuestions.map((item) => item.id);
   const allFilteredSelected = filteredIds.length > 0 && filteredIds.every((id) => selected.has(id));
@@ -200,6 +204,12 @@ export function BankFormPage({
       options: ['Active', 'Inactive'],
       values: statusFilter,
       onValuesChange: setStatusFilter,
+    },
+    {
+      name: 'Type',
+      options: [...typesForKind(kind)],
+      values: typeFilter,
+      onValuesChange: setTypeFilter,
     },
   ];
 
