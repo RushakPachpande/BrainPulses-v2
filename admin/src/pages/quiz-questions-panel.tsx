@@ -13,7 +13,7 @@ import { RowActions } from '@/components/row-actions';
 import { AccountStatusPill } from '@/components/status-pill';
 import { Toolbar, type ToolbarFilter } from '@/components/toolbar';
 import { selectionMatches } from '@/lib/multi-select';
-import { useConfirm } from '@/components/use-confirm';
+import { confirmSensitiveDelete, useConfirm } from '@/components/use-confirm';
 import { useOrgId } from '@/hooks/use-org-id';
 import { ApiError } from '@/lib/api-client';
 import { adminQueryKeys } from '@/lib/query-keys';
@@ -38,6 +38,8 @@ import {
 } from '@/components/ui/table';
 import {
   addBankQuestion,
+  deleteBankQuestion,
+  deleteBankQuestions,
   downloadBankQuestionsSample,
   exportBankQuestions,
   getQuestionBank,
@@ -55,7 +57,7 @@ import {
   type QuestionDraft,
 } from './bank-question-draft';
 import { BankQuestionDialog } from './bank-question-form';
-import { bankQuestionTypeLabel } from './bank-question-types';
+import { bankQuestionTypeLabel, typesForKind } from './bank-question-types';
 
 type DialogMode =
   | null
@@ -93,8 +95,9 @@ export function QuizQuestionsPanel({
   const loading = Boolean(bankId) && bankQuery.isPending && !bankQuery.data;
   const [saving, setSaving] = useState(false);
   const [importing, setImporting] = useState(false);
-  const [bulkAction, setBulkAction] = useState<'activate' | 'deactivate' | null>(null);
+  const [bulkAction, setBulkAction] = useState<'activate' | 'deactivate' | 'delete' | null>(null);
   const [statusFilter, setStatusFilter] = useState<string[]>([]);
+  const [typeFilter, setTypeFilter] = useState<string[]>([]);
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [dialog, setDialog] = useState<DialogMode>(null);
@@ -142,6 +145,9 @@ export function QuizQuestionsPanel({
       if (!selectionMatches(statusFilter, isQuestionActive(item) ? 'Active' : 'Inactive')) {
         return false;
       }
+      if (!selectionMatches(typeFilter, item.type)) {
+        return false;
+      }
       if (!q) return true;
       return (
         item.question.toLowerCase().includes(q) ||
@@ -149,7 +155,7 @@ export function QuizQuestionsPanel({
         item.type.toLowerCase().includes(q)
       );
     });
-  }, [questions, search, statusFilter]);
+  }, [questions, search, statusFilter, typeFilter]);
 
   const size = Number(pageSize);
   const pageCount = Math.max(1, Math.ceil(filteredQuestions.length / size));
@@ -172,6 +178,12 @@ export function QuizQuestionsPanel({
       options: ['Active', 'Inactive'],
       values: statusFilter,
       onValuesChange: setStatusFilter,
+    },
+    {
+      name: 'Type',
+      options: [...typesForKind(kind)],
+      values: typeFilter,
+      onValuesChange: setTypeFilter,
     },
   ];
 
@@ -283,6 +295,59 @@ export function QuizQuestionsPanel({
       await reload(bankId);
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : 'Could not update questions.');
+    } finally {
+      setBulkAction(null);
+    }
+  }
+
+  async function removeOne(item: BankQuestionItem) {
+    if (readOnly || !bankId) return;
+    const password = await confirmSensitiveDelete(confirm, {
+      title: 'Delete this question?',
+      description:
+        'Permanently removes the question from this bank. Questions with attempt responses cannot be deleted — deactivate them instead.',
+      confirmLabel: 'Delete question',
+    });
+    if (!password) return;
+    setSaving(true);
+    try {
+      await deleteBankQuestion(bankId, item.id, password);
+      toast.success('Question deleted.');
+      setSelected((prev) => {
+        if (!prev.has(item.id)) return prev;
+        const next = new Set(prev);
+        next.delete(item.id);
+        return next;
+      });
+      await reload(bankId);
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : 'Could not delete question.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function removeSelected() {
+    if (!bankId || readOnly || bulkAction || selected.size === 0) return;
+    const ids = [...selected];
+    const password = await confirmSensitiveDelete(confirm, {
+      title: ids.length === 1 ? 'Delete 1 question?' : `Delete ${ids.length} questions?`,
+      description:
+        'Permanently removes the selected questions from this bank. If any have attempt responses, none are deleted — deactivate those instead.',
+      confirmLabel: ids.length === 1 ? 'Delete question' : 'Delete questions',
+    });
+    if (!password) return;
+    setBulkAction('delete');
+    try {
+      const result = await deleteBankQuestions(bankId, ids, password);
+      toast.success(
+        result.deleted === 1 ? 'Question deleted.' : `${result.deleted} questions deleted.`,
+      );
+      setSelected(new Set());
+      await reload(bankId);
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : 'Could not delete questions.');
+      await reload(bankId);
     } finally {
       setBulkAction(null);
     }
@@ -438,6 +503,14 @@ export function QuizQuestionsPanel({
                           Deactivate{activeIds.length > 1 ? ` (${activeIds.length})` : ''}
                         </Button>
                       ) : null}
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        disabled={Boolean(bulkAction)}
+                        onClick={() => void removeSelected()}
+                      >
+                        Delete{selected.size > 1 ? ` (${selected.size})` : ''}
+                      </Button>
                     </div>
                   ) : undefined
                 }
@@ -540,6 +613,7 @@ export function QuizQuestionsPanel({
                                       ? { onClick: () => void setOneActive(item, false) }
                                       : undefined
                                   }
+                                  remove={{ onClick: () => void removeOne(item) }}
                                 />
                               )}
                             </TableCell>

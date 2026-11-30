@@ -324,3 +324,10 @@ export const bulkQuestionStatusSchema = z
     isActive: z.boolean(),
   })
   .strict();
+
+export const bulkQuestionDeleteSchema = z
+  .object({
+    ids: z.array(z.string().uuid()).min(1).max(500),
+    password: z.string().min(1, 'Password is required.'),
+  })
+  .strict();

@@ -1092,6 +1092,37 @@ export async function setBankQuestionsActive(
   return data;
 }
 
+/** Hard-delete one bank question (blocked when attempt responses exist). */
+export async function deleteBankQuestion(bankId: string, questionId: string, password: string) {
+  if (useFixtures) {
+    invalidateAdmin(['banks']);
+    return;
+  }
+  await apiRequest(`/api/banks/${bankId}/questions/${questionId}`, {
+    method: 'DELETE',
+    body: JSON.stringify({ password }),
+  });
+  invalidateAdmin(['banks']);
+}
+
+/** Hard-delete multiple bank questions (blocked when any have attempt responses). */
+export async function deleteBankQuestions(
+  bankId: string,
+  ids: string[],
+  password: string,
+): Promise<{ deleted: number }> {
+  if (useFixtures) {
+    invalidateAdmin(['banks']);
+    return { deleted: ids.length };
+  }
+  const data = await apiPostData<{ deleted: number }>(`/api/banks/${bankId}/questions/bulk-delete`, {
+    ids,
+    password,
+  });
+  invalidateAdmin(['banks']);
+  return data;
+}
+
 export type BankImportIssue = { row: number; message: string };
 
 export type QuestionImportUpdate = {

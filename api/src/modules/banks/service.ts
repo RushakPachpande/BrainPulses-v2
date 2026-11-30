@@ -35,6 +35,7 @@ import {
   normalizeAnswerKeyImages,
   type BankKind,
   type bankListQuerySchema,
+  type bulkQuestionDeleteSchema,
   type bulkQuestionStatusSchema,
   type createBankSchema,
   type createQuestionSchema,
@@ -700,6 +701,103 @@ export async function setBankQuestionsActive(
   });
 
   return { updated: result.count };
+}
+
+async function assertBankQuestionsDeletable(
+  organizationId: string,
+  actor: AccessActor,
+  bankId: string,
+  ids: string[],
+) {
+  const bank = await prisma.questionBank.findFirst({
+    where: { organizationId, id: bankId },
+    select: { id: true, kind: true },
+  });
+  if (!bank) throw notFound('Question bank not found.');
+  assertBankAccess(actor, bank.kind, 'edit');
+
+  const uniqueIds = [...new Set(ids)];
+  const found = await prisma.question.findMany({
+    where: { organizationId, bankId, id: { in: uniqueIds } },
+    select: { id: true },
+  });
+  if (found.length !== uniqueIds.length) {
+    throw notFound('One or more questions were not found in this bank.');
+  }
+
+  const blocked = await prisma.questionVersion.findMany({
+    where: {
+      organizationId,
+      questionId: { in: uniqueIds },
+      attemptResponses: { some: {} },
+    },
+    select: { questionId: true },
+    distinct: ['questionId'],
+  });
+  if (blocked.length > 0) {
+    const n = blocked.length;
+    throw conflict(
+      n === 1
+        ? 'Cannot delete this question because it has attempt responses. Deactivate it instead.'
+        : `Cannot delete ${n} questions because they have attempt responses. Deactivate them instead.`,
+      { blockedCount: String(n) },
+    );
+  }
+
+  return { bank, uniqueIds };
+}
+
+export async function deleteBankQuestion(
+  organizationId: string,
+  actorUserId: string,
+  actor: AccessActor,
+  bankId: string,
+  questionId: string,
+) {
+  await assertBankQuestionsDeletable(organizationId, actor, bankId, [questionId]);
+
+  await prisma.question.delete({ where: { id: questionId } });
+
+  await writeAudit({
+    organizationId,
+    actorType: 'user',
+    actorUserId,
+    action: 'question.delete',
+    targetType: 'question',
+    targetId: questionId,
+    metadata: { bankId },
+  });
+}
+
+export async function deleteBankQuestions(
+  organizationId: string,
+  actorUserId: string,
+  actor: AccessActor,
+  bankId: string,
+  input: z.infer<typeof bulkQuestionDeleteSchema>,
+) {
+  const { uniqueIds } = await assertBankQuestionsDeletable(
+    organizationId,
+    actor,
+    bankId,
+    input.ids,
+  );
+
+  const result = await prisma.question.deleteMany({
+    where: { organizationId, bankId, id: { in: uniqueIds } },
+  });
+
+  await writeAudit({
+    organizationId,
+    actorType: 'user',
+    actorUserId,
+    action: 'question.bulk_delete',
+    targetType: 'question_bank',
+    targetId: bankId,
+    metadata: { ids: uniqueIds, deleted: result.count },
+  });
+
+  return { deleted: result.count };
 }
 
 function importRowMessage(row: BankImportRow, kind: BankKind, err: unknown): string {
