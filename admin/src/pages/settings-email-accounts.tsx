@@ -24,7 +24,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
-import { useConfirm } from '@/components/use-confirm';
+import { confirmSensitiveDelete, useConfirm } from '@/components/use-confirm';
 import { useAuth } from '@/contexts/auth-context';
 import { ApiError } from '@/lib/api-client';
 import { canManageUsersOrSettings } from '@/lib/access';
@@ -224,15 +224,24 @@ export function EmailAccountsPage() {
   }
 
   async function onDelete(account: EmailAccount) {
-    const ok = await confirm({
+    const password = await confirmSensitiveDelete(confirm, {
       title: `Delete ${account.name}?`,
-      description: 'Forms using this account will fall back to the default account.',
-      confirmLabel: 'Delete',
-      destructive: true,
+      description:
+        'Removes this mailbox from BrainPulses. This cannot be undone. You can add the same mailbox again later as a new account.',
+      details: [
+        account.usedByForms > 0
+          ? `${account.usedByForms} ${account.usedByForms === 1 ? 'form uses' : 'forms use'} this account and will fall back to the default account.`
+          : 'No forms currently send from this account.',
+        'Rules that send from this account will use the form or default account instead.',
+        'Past Sent, Failed, and Skipped status stays on each form’s people list.',
+        'Pending or queued emails for this account are cancelled.',
+        'Tokens and secrets are removed. Connect again only if you add a new account.',
+      ],
+      confirmLabel: 'Delete account',
     });
-    if (!ok) return;
+    if (!password) return;
     try {
-      await deleteEmailAccount(account.id);
+      await deleteEmailAccount(account.id, password);
       toast.success('Email account deleted.');
       await refresh();
     } catch (err) {
@@ -261,8 +270,9 @@ export function EmailAccountsPage() {
               Sending accounts
             </CardTitle>
             <CardDescription>
-              Mailboxes BrainPulses can send registration emails from. Client secrets and tokens are
-              stored encrypted and never shown again.
+              Mailboxes BrainPulses can send registration emails from. After Connect, access tokens
+              renew automatically; reconnect only if the provider revokes access. Client secrets and
+              tokens are stored encrypted and never shown again.
             </CardDescription>
           </div>
           <Button type="button" onClick={openNew} disabled={!canManage}>

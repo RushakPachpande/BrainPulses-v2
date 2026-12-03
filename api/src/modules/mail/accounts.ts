@@ -197,10 +197,61 @@ export async function updateAccount(
   return toPublic(updated);
 }
 
+/** Clear a deleted account id from assignment rule email overrides. Keeps subject/body. */
+export function scrubAccountFromRules(
+  rules: unknown,
+  accountId: string,
+): { rules: unknown; changed: boolean } {
+  if (!Array.isArray(rules)) return { rules, changed: false };
+  let changed = false;
+  const next = rules.map((rule) => {
+    if (!rule || typeof rule !== 'object' || Array.isArray(rule)) return rule;
+    const current = rule as Record<string, unknown>;
+    const email = current.email;
+    if (!email || typeof email !== 'object' || Array.isArray(email)) return rule;
+    const emailRow = email as Record<string, unknown>;
+    if (emailRow.accountId !== accountId) return rule;
+    changed = true;
+    return { ...current, email: { ...emailRow, accountId: null } };
+  });
+  return { rules: next, changed };
+}
+
 export async function deleteAccount(organizationId: string, userId: string, id: string) {
   const existing = await prisma.emailAccount.findFirst({ where: { organizationId, id } });
   if (!existing) throw notFound('Email account not found.');
-  await prisma.emailAccount.delete({ where: { id: existing.id } });
+
+  await prisma.$transaction(async (tx) => {
+    await tx.contestEmailLog.updateMany({
+      where: {
+        organizationId,
+        accountId: id,
+        status: { in: ['pending', 'queued'] },
+      },
+      data: {
+        status: 'failed',
+        reason: 'Sending account was deleted.',
+      },
+    });
+    await tx.contestRegistrationForm.updateMany({
+      where: { organizationId, emailAccountId: id },
+      data: { emailAccountId: null },
+    });
+    const forms = await tx.contestRegistrationForm.findMany({
+      where: { organizationId },
+      select: { id: true, rules: true },
+    });
+    for (const form of forms) {
+      const scrubbed = scrubAccountFromRules(form.rules, id);
+      if (!scrubbed.changed) continue;
+      await tx.contestRegistrationForm.update({
+        where: { id: form.id },
+        data: { rules: scrubbed.rules as Prisma.InputJsonValue },
+      });
+    }
+    await tx.emailAccount.delete({ where: { id: existing.id } });
+  });
+
   await writeAudit({
     organizationId,
     actorType: 'user',

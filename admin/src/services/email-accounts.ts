@@ -52,9 +52,10 @@ export function updateEmailAccount(id: string, body: EmailAccountInput) {
   }).then((response) => response.data);
 }
 
-export function deleteEmailAccount(id: string) {
+export function deleteEmailAccount(id: string, password: string) {
   return apiRequest<{ data: { deleted: true } }>(`/api/settings/email-accounts/${id}`, {
     method: 'DELETE',
+    body: JSON.stringify({ password }),
   }).then((response) => response.data);
 }
 

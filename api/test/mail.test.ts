@@ -8,6 +8,7 @@ import {
   fillPlaceholders,
   SAMPLE_PLACEHOLDERS,
 } from '../src/modules/mail/placeholders.js';
+import { scrubAccountFromRules } from '../src/modules/mail/accounts.js';
 import { buildAuthorizationUrl } from '../src/modules/mail/oauth.js';
 
 describe('mailbox secrets and templates', () => {
@@ -73,6 +74,36 @@ describe('mailbox secrets and templates', () => {
       }),
       'disabled',
     );
+  });
+
+  it('scrubs a deleted account id from rule email overrides', () => {
+    const accountId = '11111111-1111-4111-8111-111111111111';
+    const other = '22222222-2222-4222-8222-222222222222';
+    const { rules, changed } = scrubAccountFromRules(
+      [
+        {
+          id: 'r1',
+          joins: [],
+          conditions: [],
+          activityIds: [],
+          email: { enabled: true, subject: 'Keep', body: '<p>Hi</p>', accountId },
+        },
+        {
+          id: 'r2',
+          joins: [],
+          conditions: [],
+          activityIds: [],
+          email: { enabled: true, accountId: other },
+        },
+      ],
+      accountId,
+    );
+    assert.equal(changed, true);
+    const list = rules as Array<{ email?: { accountId?: string | null; subject?: string } }>;
+    assert.equal(list[0]?.email?.accountId, null);
+    assert.equal(list[0]?.email?.subject, 'Keep');
+    assert.equal(list[1]?.email?.accountId, other);
+    assert.equal(scrubAccountFromRules(list, accountId).changed, false);
   });
 
   it('builds a Microsoft authorize URL with PKCE and offline access', async () => {

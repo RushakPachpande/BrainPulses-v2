@@ -9,6 +9,10 @@ import {
   withTenantContext,
 } from '../../middleware/auth.js';
 import { validate } from '../../middleware/validate.js';
+import {
+  confirmPasswordSchema,
+  verifyActingUserPassword,
+} from '../../lib/verify-acting-password.js';
 import * as accounts from './accounts.js';
 import { accountBodySchema, accountUpdateSchema, idParamSchema } from './schema.js';
 
@@ -77,10 +81,11 @@ emailAccountsRouter.put(
 emailAccountsRouter.delete(
   '/:id',
   requireOrgAccess('full'),
-  validate({ params: idParamSchema }),
+  validate({ params: idParamSchema, body: confirmPasswordSchema }),
   async (req, res, next) => {
     try {
       const actor = userActor(req);
+      await verifyActingUserPassword(actor.userId, req.body.password as string);
       const data = await accounts.deleteAccount(
         actor.organizationId,
         actor.userId,
