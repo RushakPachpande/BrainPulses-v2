@@ -36,6 +36,7 @@ export const adminQueryKeys = {
   registrationDetail: (orgId: string, kind: string, id: string) =>
     ['admin', 'registrations', orgId, kind, id] as const,
   settings: (orgId: string) => ['admin', 'settings', orgId, 'general'] as const,
+  emailAccounts: (orgId: string) => ['admin', 'email-accounts', orgId] as const,
   user: (orgId: string, id: string) => ['admin', 'users', orgId, id] as const,
   participant: (orgId: string, id: string) => ['admin', 'participants', orgId, id] as const,
   sponsor: (orgId: string, id: string) => ['admin', 'sponsors', orgId, id] as const,

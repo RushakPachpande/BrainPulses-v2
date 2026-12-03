@@ -1283,6 +1283,7 @@ export async function createManualRegistration(
         activityId: string;
         formId: string;
         answers: Record<string, string | string[] | boolean>;
+        sendEmail?: boolean;
       },
 ) {
   const name =

@@ -12,6 +12,7 @@ import * as controller from './controller.js';
 import {
   contestQuizzesQuerySchema,
   fieldImageParamSchema,
+  emailCopySchema,
   giveQuizzesSchema,
   idParamSchema,
   imageParamSchema,
@@ -87,6 +88,30 @@ contestFormsRouter.delete(
   requireRole('super_admin'),
   validate({ params: idParamSchema, body: confirmPasswordSchema }),
   controller.remove,
+);
+contestFormsRouter.post(
+  '/:id/email-preview',
+  requireOrgAccess('edit'),
+  validate({ params: idParamSchema, body: emailCopySchema }),
+  controller.emailPreview,
+);
+contestFormsRouter.post(
+  '/:id/email-test',
+  requireOrgAccess('edit'),
+  validate({ params: idParamSchema, body: emailCopySchema }),
+  controller.emailTest,
+);
+contestFormsRouter.get(
+  '/:id/email-log',
+  requireOrgAccess('view'),
+  validate({ params: idParamSchema }),
+  controller.emailLog,
+);
+contestFormsRouter.post(
+  '/:id/submissions/:submissionId/resend-email',
+  requireOrgAccess('edit'),
+  validate({ params: registrantParamSchema }),
+  controller.resendEmail,
 );
 contestFormsRouter.post(
   '/:id/quizzes',

@@ -65,6 +65,15 @@ const ruleSchema = z
     join: z.enum(['and', 'or']).optional(),
     conditions: z.array(conditionSchema).max(10),
     activityIds: z.array(z.string().uuid()).max(50),
+    email: z
+      .object({
+        enabled: z.boolean(),
+        subject: z.string().max(160).optional(),
+        body: z.string().max(20000).optional(),
+        accountId: z.string().uuid().nullable().optional(),
+      })
+      .strict()
+      .optional(),
   })
   .strict()
   .transform((rule) => {
@@ -81,6 +90,7 @@ const ruleSchema = z
       joins,
       conditions: rule.conditions,
       activityIds: rule.activityIds,
+      ...(rule.email ? { email: rule.email } : {}),
     };
   });
 
@@ -125,6 +135,18 @@ export const saveFormSchema = z
       .refine((value) => value == null || value === '' || isSafeHttpUrl(value), {
         message: 'Use an http or https link.',
       }),
+    emailEnabled: z.boolean().optional(),
+    emailSubject: z.string().max(160).nullable().optional(),
+    emailBody: z.string().max(20000).nullable().optional(),
+    emailAccountId: z.string().uuid().nullable().optional(),
+  })
+  .strict();
+
+export const emailCopySchema = z
+  .object({
+    subject: z.string().max(160),
+    body: z.string().max(20000),
+    accountId: z.string().uuid().nullable().optional(),
   })
   .strict();
 

@@ -125,6 +125,17 @@ export async function processJobPayload(
     case 'import.participants':
     case 'import.bank-questions':
       return processImport(payload);
+    case 'mail.registration': {
+      const { deliverRegistrationEmail } = await import('../../modules/mail/deliver.js');
+      const { RetryableMailError } = await import('../../modules/mail/oauth.js');
+      try {
+        const outcome = await deliverRegistrationEmail(payload.logId, payload.organizationId);
+        return { kind: 'mail', status: outcome.status === 'sent' ? 'sent' : outcome.status };
+      } catch (err) {
+        if (err instanceof RetryableMailError) throw err;
+        return { kind: 'mail', status: 'failed' };
+      }
+    }
     default: {
       const _exhaustive: never = payload;
       throw new Error(`Unhandled job type: ${JSON.stringify(_exhaustive)}`);

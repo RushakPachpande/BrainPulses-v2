@@ -22,7 +22,8 @@ export type JobName =
   | 'report.quiz-export'
   | 'report.assessment-export'
   | 'import.participants'
-  | 'import.bank-questions';
+  | 'import.bank-questions'
+  | 'mail.registration';
 
 export type JobStatus =
   'queued' | 'active' | 'completed' | 'failed' | 'delayed' | 'waiting' | 'unknown';
@@ -69,7 +70,14 @@ export type SpreadsheetImportJob = {
   requestId?: string;
 };
 
-export type JobPayload = SmsOtpJob | QuizExportJob | AssessmentExportJob | SpreadsheetImportJob;
+export type MailRegistrationJob = {
+  type: 'mail.registration';
+  organizationId: string;
+  logId: string;
+};
+
+export type JobPayload =
+  SmsOtpJob | QuizExportJob | AssessmentExportJob | SpreadsheetImportJob | MailRegistrationJob;
 
 export type ExportJobResult = {
   kind: 'export';
@@ -88,4 +96,9 @@ export type SmsJobResult = {
   sent: true;
 };
 
-export type JobResult = ExportJobResult | ImportJobResult | SmsJobResult;
+export type MailJobResult = {
+  kind: 'mail';
+  status: 'sent' | 'skipped' | 'failed';
+};
+
+export type JobResult = ExportJobResult | ImportJobResult | SmsJobResult | MailJobResult;

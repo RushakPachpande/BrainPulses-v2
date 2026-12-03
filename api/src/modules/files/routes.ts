@@ -45,7 +45,7 @@ const initiateSchema = z
           env.QA_UPLOAD_IMAGE_SIZE_CAPPING || 5 * 1024 * 1024,
         ),
       ),
-    purpose: z.enum(['catalog', 'question']).optional(),
+    purpose: z.enum(['catalog', 'question', 'email']).optional(),
   })
   .strict();
 

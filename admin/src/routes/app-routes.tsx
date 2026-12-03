@@ -54,6 +54,9 @@ const ResultDetailPage = lazy(() =>
 const GeneralSettingsPage = lazy(() =>
   import('@/pages/settings-general').then((m) => ({ default: m.GeneralSettingsPage })),
 );
+const EmailAccountsPage = lazy(() =>
+  import('@/pages/settings-email-accounts').then((m) => ({ default: m.EmailAccountsPage })),
+);
 const DesignSystemPage = lazy(() =>
   import('@/pages/design-system').then((m) => ({ default: m.DesignSystemPage })),
 );
@@ -196,6 +199,7 @@ export function AppRoutes() {
           </Route>
 
           <Route path="settings" element={<GeneralSettingsPage />} />
+          <Route path="settings/email-accounts" element={<EmailAccountsPage />} />
           <Route path="settings/participant-portal" element={<Navigate to="/settings" replace />} />
           <Route path="settings/student-portal" element={<Navigate to="/settings" replace />} />
           <Route element={<RequireAccess gate={{ type: 'superAdmin' }} />}>

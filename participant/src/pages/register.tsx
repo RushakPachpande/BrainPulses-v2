@@ -91,6 +91,7 @@ export function RegisterPage() {
     code: string;
     message: string;
     activities: PublicThankYouQuiz[];
+    emailStatus?: string;
   } | null>(null);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState('');
@@ -132,10 +133,16 @@ export function RegisterPage() {
         code: string;
         message: string;
         activities?: PublicThankYouQuiz[];
+        emailStatus?: string;
       }>(`/api/public/contest-forms/${encodeURIComponent(slug)}/register`, { answers }, undefined, {
         blocking: true,
       });
-      setResult({ code: data.code, message: data.message, activities: data.activities ?? [] });
+      setResult({
+        code: data.code,
+        message: data.message,
+        activities: data.activities ?? [],
+        emailStatus: data.emailStatus,
+      });
     } catch (err: unknown) {
       if (err instanceof ApiError) {
         setError(err.message);
@@ -196,6 +203,9 @@ export function RegisterPage() {
               slug={slug}
               thankYou={form.thankYou}
               activities={result.activities}
+              emailedTo={
+                result.emailStatus === 'queued' ? answerText(form, answers, 'email') : null
+              }
               onCopy={() => void copyCode(result.code)}
             />
           ) : null}

@@ -91,7 +91,7 @@ export async function initiateUpload(
     originalName: string;
     mimeType: string;
     sizeBytes: number;
-    purpose?: 'catalog' | 'question';
+    purpose?: 'catalog' | 'question' | 'email';
   },
 ) {
   const maxBytes = maxUploadBytes(input.mimeType, input.purpose);
@@ -246,7 +246,7 @@ function formatMegabytes(bytes: number) {
   return `${Number.isInteger(mb) ? mb : mb.toFixed(1)}MB`;
 }
 
-function maxUploadBytes(mimeType: string, purpose?: 'catalog' | 'question') {
+function maxUploadBytes(mimeType: string, purpose?: 'catalog' | 'question' | 'email') {
   if (!mimeType.startsWith('image/')) return FILE_MAX_BYTES;
   return purpose === 'question' ? QUESTION_IMAGE_MAX_BYTES : CATALOG_IMAGE_MAX_BYTES;
 }

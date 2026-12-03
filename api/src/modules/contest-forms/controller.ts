@@ -3,6 +3,7 @@ import { notFound } from '../../lib/errors.js';
 import { verifyActingUserPassword } from '../../lib/verify-acting-password.js';
 import { userActor } from '../../middleware/auth.js';
 import * as service from './service.js';
+import * as mail from '../mail/deliver.js';
 import type { SaveFormInput } from './schema.js';
 
 export async function overview(req: Request, res: Response, next: NextFunction) {
@@ -208,6 +209,61 @@ export async function publicRegister(req: Request, res: Response, next: NextFunc
       req.body.answers as Record<string, string | string[] | boolean>,
     );
     res.status(201).json({ data });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function emailPreview(req: Request, res: Response, next: NextFunction) {
+  try {
+    const actor = userActor(req);
+    const data = await mail.previewRegistrationCopy(
+      actor.organizationId,
+      req.params.id as string,
+      req.body,
+    );
+    res.json({ data });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function emailTest(req: Request, res: Response, next: NextFunction) {
+  try {
+    const actor = userActor(req);
+    const data = await mail.sendRegistrationTest(
+      actor.organizationId,
+      actor.userId,
+      req.params.id as string,
+      { subject: req.body.subject, body: req.body.body, accountId: req.body.accountId ?? null },
+    );
+    res.json({ data });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function resendEmail(req: Request, res: Response, next: NextFunction) {
+  try {
+    const actor = userActor(req);
+    const data = await mail.resendRegistrationEmail(
+      actor.organizationId,
+      req.params.id as string,
+      req.params.submissionId as string,
+    );
+    res.json({ data });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function emailLog(req: Request, res: Response, next: NextFunction) {
+  try {
+    const actor = userActor(req);
+    const map = await mail.latestEmailBySubmission(actor.organizationId, req.params.id as string);
+    res.json({
+      data: [...map.entries()].map(([submissionId, row]) => ({ submissionId, ...row })),
+    });
   } catch (err) {
     next(err);
   }

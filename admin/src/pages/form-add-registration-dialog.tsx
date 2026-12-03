@@ -7,6 +7,7 @@ import { FormDialog } from '@/components/form-dialog';
 import { SaveButton } from '@/components/save-button';
 import { Button } from '@/components/ui/button';
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field';
+import { Switch } from '@/components/ui/switch';
 import {
   Select,
   SelectContent,
@@ -37,6 +38,7 @@ export function FormAddRegistrationDialog({
   const fields = form.fields.filter((field) => !field.deleted && !isContentType(field.type));
   const [activityId, setActivityId] = useState(activities[0]?.id ?? '');
   const [answers, setAnswers] = useState<Answers>({});
+  const [sendEmail, setSendEmail] = useState(true);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -79,6 +81,7 @@ export function FormAddRegistrationDialog({
         activityId,
         formId: form.id,
         answers,
+        sendEmail,
       });
       setCreated({ code: result.code, name: result.name });
       setDirty(false);
@@ -210,6 +213,15 @@ export function FormAddRegistrationDialog({
                 }}
               />
             ))}
+            <label className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 text-sm">
+              <span>
+                <span className="font-medium">Send registration email</span>
+                <span className="mt-1 block text-muted-foreground">
+                  They get their Registration ID and the email for the rule they match.
+                </span>
+              </span>
+              <Switch checked={sendEmail} onCheckedChange={setSendEmail} />
+            </label>
           </FieldGroup>
         </form>
       )}

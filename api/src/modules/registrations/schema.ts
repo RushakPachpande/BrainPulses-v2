@@ -38,6 +38,7 @@ const basicManualSchema = z
     lastName: z.string().trim().min(1).max(120),
     email: z.string().trim().email().max(200),
     phone: z.string().trim().min(1).max(40),
+    sendEmail: z.boolean().optional(),
   })
   .strict();
 
@@ -46,6 +47,7 @@ const formManualSchema = z
     activityId: z.string().uuid(),
     formId: z.string().uuid(),
     answers: z.record(z.string().min(1).max(80), answerValueSchema),
+    sendEmail: z.boolean().optional(),
   })
   .strict();
 
