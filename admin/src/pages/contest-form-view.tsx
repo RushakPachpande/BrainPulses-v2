@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -10,6 +10,7 @@ import {
   IdCardIcon,
   LinkIcon,
   ListChecksIcon,
+  MailIcon,
   PencilIcon,
   PlusIcon,
   RotateCcwIcon,
@@ -28,6 +29,8 @@ import { Toolbar } from '@/components/toolbar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Field, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
 import {
   Select,
   SelectContent,
@@ -39,7 +42,9 @@ import {
 import { useAuth } from '@/contexts/auth-context';
 import { ApiError } from '@/lib/api-client';
 import { PageHeaderActions } from '@/contexts/page-header';
+import { showStoredEmailImages } from '@/components/email-body-images';
 import { useContainerNarrow } from '@/hooks/use-container-narrow';
+import { useOrgId } from '@/hooks/use-org-id';
 import { canManageUsersOrSettings, canMutateOrg } from '@/lib/access';
 import {
   FIELD_TYPE_LABEL,
@@ -47,46 +52,77 @@ import {
   normalizeFields,
   ruleSentence,
   type ContestFormQuiz,
+  type ContestFormRecord,
   type ContestFormRegistrant,
 } from '@/lib/contest-form';
+import { adminQueryKeys } from '@/lib/query-keys';
 import { deleteParticipant } from '@/services';
 import {
   getContestForm,
   getContestFormRegistrants,
+  previewContestEmail,
   regenerateContestFormLink,
+  resendContestEmail,
+  sendContestEmailTest,
   updateContestForm,
 } from '@/services/contest-forms';
+import { listEmailAccounts } from '@/services/email-accounts';
 import { FormAddRegistrationDialog } from '@/pages/form-add-registration-dialog';
 import { FormRegistrantDialog } from '@/pages/form-registrant-dialog';
 
-const registrantColumns: RecordColumn<ContestFormRegistrant>[] = [
-  {
-    key: 'code',
-    label: 'Registration ID',
-    placement: 'identity',
-    identityPrefix: 'ID: ',
-    tableClassName: 'tabular-nums',
-    render: (person) => <span className="tabular-nums">{person.code}</span>,
-  },
-  {
-    key: 'name',
-    label: 'Name',
-    placement: 'title',
-    render: (person) => <span className="font-medium">{person.name}</span>,
-  },
-  {
-    key: 'email',
-    label: 'Email',
-    placement: 'primary',
-    render: (person) => person.email,
-  },
-  {
-    key: 'registeredAt',
-    label: 'Registered',
-    placement: 'details',
-    render: (person) => formatIst(person.registeredAt),
-  },
-];
+function registrantColumns(
+  onResend: (person: ContestFormRegistrant) => void,
+): RecordColumn<ContestFormRegistrant>[] {
+  return [
+    {
+      key: 'code',
+      label: 'Registration ID',
+      placement: 'identity',
+      identityPrefix: 'ID: ',
+      tableClassName: 'tabular-nums',
+      render: (person) => <span className="tabular-nums">{person.code}</span>,
+    },
+    {
+      key: 'name',
+      label: 'Name',
+      placement: 'title',
+      render: (person) => <span className="font-medium">{person.name}</span>,
+    },
+    {
+      key: 'email',
+      label: 'Email',
+      placement: 'primary',
+      render: (person) => person.email,
+    },
+    {
+      key: 'mail',
+      label: 'Email status',
+      placement: 'details',
+      render: (person) => {
+        const delivery = person.emailDelivery;
+        if (!delivery) return <span className="text-muted-foreground">—</span>;
+        const tone = delivery.status === 'sent' ? 'ok' : delivery.status === 'failed' ? 'er' : 'gy';
+        const label = delivery.status[0]?.toUpperCase() + delivery.status.slice(1);
+        return (
+          <span className="flex flex-wrap items-center gap-2">
+            <StatusPill value={label} tone={tone} />
+            {delivery.status === 'failed' ? (
+              <Button type="button" size="sm" variant="outline" onClick={() => onResend(person)}>
+                Resend
+              </Button>
+            ) : null}
+          </span>
+        );
+      },
+    },
+    {
+      key: 'registeredAt',
+      label: 'Registered',
+      placement: 'details',
+      render: (person) => formatIst(person.registeredAt),
+    },
+  ];
+}
 
 export function ContestFormViewPage() {
   const { formId = '' } = useParams();
@@ -234,7 +270,11 @@ export function ContestFormViewPage() {
           </Button>
         ) : null}
         {canMutate ? (
-          <Button type="button" variant="outline" onClick={() => navigate(`/participants/forms/${data.id}/edit`)}>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => navigate(`/participants/forms/${data.id}/edit`)}
+          >
             <PencilIcon />
             Edit form
           </Button>
@@ -382,6 +422,8 @@ export function ContestFormViewPage() {
         </SectionCard>
       </div>
 
+      <RegistrationEmailSummary form={data} />
+
       <SectionCard
         icon={ListChecksIcon}
         title="What participants see"
@@ -466,7 +508,18 @@ export function ContestFormViewPage() {
                   caption="Registered participants"
                   rows={pageRows}
                   getRowId={(person) => person.id}
-                  columns={registrantColumns}
+                  columns={registrantColumns((person) => {
+                    void resendContestEmail(formId, person.id)
+                      .then(async () => {
+                        toast.success('Email queued.');
+                        await queryClient.invalidateQueries({
+                          queryKey: ['admin', 'contest-form-registrants', formId],
+                        });
+                      })
+                      .catch((err: unknown) => {
+                        toast.error(err instanceof ApiError ? err.message : 'Could not resend.');
+                      });
+                  })}
                   narrow={narrow}
                   empty="No one has registered through this form yet."
                   onRowOpen={(person) => {
@@ -587,6 +640,127 @@ export function ContestFormViewPage() {
         />
       ) : null}
     </div>
+  );
+}
+
+function RegistrationEmailSummary({ form }: { form: ContestFormRecord }) {
+  const auth = useAuth();
+  const orgId = useOrgId();
+  const testToId = useId();
+  const [preview, setPreview] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [testTo, setTestTo] = useState(() =>
+    auth.status === 'authenticated' ? auth.user.email : '',
+  );
+  const previewRef = useRef<HTMLDivElement>(null);
+  const accounts = useQuery({
+    queryKey: adminQueryKeys.emailAccounts(orgId),
+    queryFn: ({ signal }) => listEmailAccounts(signal),
+    enabled: Boolean(orgId),
+  });
+  const account = accounts.data?.find((item) => item.id === form.emailAccountId);
+  const ruleEmails = form.rules.filter((rule) => rule.email?.enabled).length;
+  const copy = {
+    subject: form.emailSubject ?? '',
+    body: form.emailBody ?? '',
+    accountId: form.emailAccountId,
+  };
+
+  useEffect(() => {
+    if (previewRef.current) showStoredEmailImages(previewRef.current);
+  }, [preview]);
+
+  async function onPreview() {
+    setBusy(true);
+    try {
+      const rendered = await previewContestEmail(form.id, copy);
+      setPreview(rendered.html);
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : 'Could not preview the email.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onTest() {
+    const to = testTo.trim();
+    if (!to) {
+      toast.error('Enter an email address for the test.');
+      return;
+    }
+    setBusy(true);
+    try {
+      await sendContestEmailTest(form.id, { ...copy, to });
+      toast.success(`Test email sent to ${to}.`);
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : 'Could not send the test.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <SectionCard
+      icon={MailIcon}
+      title="Registration email"
+      description="The message people receive after they register."
+    >
+      <Fact
+        icon={MailIcon}
+        label="Send registration email"
+        value={form.emailEnabled ? 'On' : 'Off'}
+      />
+      <Fact
+        icon={MailIcon}
+        label="Sent with"
+        value={
+          account
+            ? `${account.name}${account.connectedAddress ? ` · ${account.connectedAddress}` : ''}`
+            : 'Default account'
+        }
+      />
+      <Fact icon={MailIcon} label="Subject" value={form.emailSubject || '—'} />
+      <Fact
+        icon={MailIcon}
+        label="Rule emails"
+        value={
+          ruleEmails === 0
+            ? 'None — every match uses this email'
+            : `${ruleEmails} ${ruleEmails === 1 ? 'rule sends' : 'rules send'} its own email`
+        }
+      />
+      <Field>
+        <FieldLabel htmlFor={testToId}>Send test to</FieldLabel>
+        <Input
+          id={testToId}
+          type="email"
+          autoComplete="email"
+          value={testTo}
+          onChange={(event) => setTestTo(event.target.value)}
+          placeholder="name@example.com"
+        />
+      </Field>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" variant="outline" disabled={busy} onClick={() => void onPreview()}>
+          Preview email
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={busy || !testTo.trim()}
+          onClick={() => void onTest()}
+        >
+          Send test
+        </Button>
+      </div>
+      {preview ? (
+        <div
+          ref={previewRef}
+          className="rounded-lg border border-border bg-card p-4 text-sm"
+          dangerouslySetInnerHTML={{ __html: preview }}
+        />
+      ) : null}
+    </SectionCard>
   );
 }
 

@@ -13,6 +13,7 @@ import {
   type AssignmentMode,
   type FormField,
   activitiesFor,
+  resolveAssignment,
   cleanDomain,
   defaultFields,
   domainMessagePreview,
@@ -32,6 +33,13 @@ import {
   validateAnswers,
   validateForm,
 } from './rules.js';
+import { assertKnownPlaceholders } from '../mail/placeholders.js';
+import { sanitizeEmailHtml } from '../mail/html.js';
+import {
+  queueRegistrationEmail,
+  latestEmailBySubmission,
+  type EmailStatus,
+} from '../mail/deliver.js';
 
 const formInclude = {
   sponsor: { select: { id: true, name: true, imageFileId: true } },
@@ -145,6 +153,10 @@ function mapForm(row: NonNullable<FormRow>, now = new Date()) {
     thankYouShowQuizzes: row.thankYouShowQuizzes,
     thankYouButtonLabel: row.thankYouButtonLabel,
     thankYouButtonUrl: row.thankYouButtonUrl,
+    emailEnabled: row.emailEnabled,
+    emailSubject: row.emailSubject,
+    emailBody: row.emailBody,
+    emailAccountId: row.emailAccountId,
     registrationCount: row._count.submissions,
     quizzes,
     createdAt: row.createdAt,
@@ -315,6 +327,10 @@ function dataFromInput(input: SaveFormInput, status: 'draft' | 'saved') {
     ...(input.thankYouButtonUrl !== undefined
       ? { thankYouButtonUrl: blankToNull(input.thankYouButtonUrl) }
       : {}),
+    ...(input.emailEnabled !== undefined ? { emailEnabled: input.emailEnabled } : {}),
+    ...(input.emailSubject !== undefined ? { emailSubject: blankToNull(input.emailSubject) } : {}),
+    ...(input.emailBody !== undefined ? { emailBody: storedEmailHtml(input.emailBody) } : {}),
+    ...(input.emailAccountId !== undefined ? { emailAccountId: input.emailAccountId } : {}),
     status,
   };
 }
@@ -328,6 +344,26 @@ function storedThankYouHtml(value: string | null | undefined) {
   if (!value?.trim()) return null;
   const clean = sanitizeThankYouHtml(value);
   return clean || null;
+}
+
+function storedEmailHtml(value: string | null | undefined) {
+  if (!value?.trim()) return null;
+  const message = assertKnownPlaceholders('', value);
+  if (message) throw badRequest(message, { emailBody: message });
+  const clean = sanitizeEmailHtml(value);
+  return clean || null;
+}
+
+function assertEmailCopy(input: SaveFormInput) {
+  const subjectMessage = assertKnownPlaceholders(input.emailSubject ?? '', input.emailBody ?? '');
+  if (subjectMessage) throw badRequest(subjectMessage, { emailSubject: subjectMessage });
+  for (const rule of input.rules ?? []) {
+    const email = rule.email;
+    if (!email) continue;
+    const message = assertKnownPlaceholders(email.subject ?? '', email.body ?? '');
+    if (message) throw badRequest(message, { rules: message });
+    if (email.body) email.body = sanitizeEmailHtml(email.body);
+  }
 }
 
 export async function listOverview(organizationId: string) {
@@ -372,13 +408,16 @@ export async function getForm(organizationId: string, id: string) {
 
 export async function listFormRegistrants(organizationId: string, formId: string) {
   await loadForm(organizationId, formId);
-  const submissions = await prisma.contestFormSubmission.findMany({
-    where: { organizationId, formId },
-    include: {
-      participant: { select: { id: true, code: true, name: true, email: true } },
-    },
-    orderBy: { createdAt: 'desc' },
-  });
+  const [submissions, emails] = await Promise.all([
+    prisma.contestFormSubmission.findMany({
+      where: { organizationId, formId },
+      include: {
+        participant: { select: { id: true, code: true, name: true, email: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+    }),
+    latestEmailBySubmission(organizationId, formId),
+  ]);
   return submissions.map((row) => ({
     id: row.id,
     formId,
@@ -387,6 +426,7 @@ export async function listFormRegistrants(organizationId: string, formId: string
     name: row.participant.name,
     email: row.participant.email,
     registeredAt: row.createdAt.toISOString(),
+    emailDelivery: emails.get(row.id) ?? null,
   }));
 }
 
@@ -537,6 +577,7 @@ export async function createForm(organizationId: string, userId: string, input: 
   const domains = normalizeDomains(input.allowedDomains);
   const payload = { ...input, allowedDomains: domains ?? input.allowedDomains };
   assertIssues(validateForm(payload));
+  assertEmailCopy(payload);
   if (input.mode === 'step1') {
     assertIssues(ruleReferenceIssues(payload.fields ?? [], input.rules ?? []));
   }
@@ -612,6 +653,7 @@ export async function updateForm(
       rules: payload.rules ?? normalizeRules(existing.rules),
     }),
   );
+  assertEmailCopy(payload);
   if (input.mode !== 'draft') {
     // A field or option used by a rule can't be removed while the rule uses it.
     assertIssues(
@@ -1079,7 +1121,8 @@ export async function register(slug: string, answers: Record<string, AnswerValue
     row.matchRule,
     row.keepExistingId,
   );
-  const activityIds = activitiesFor({ ...assignmentOf(row), fields, answers });
+  const assignment = resolveAssignment({ ...assignmentOf(row), fields, answers });
+  const activityIds = assignment.activityIds;
   const personActivities = row.quizzes
     .filter((quiz) => activityIds.includes(quiz.activityId))
     .map((quiz) => ({ id: quiz.activity.id, name: quiz.activity.name, kind: quiz.activity.kind }));
@@ -1097,7 +1140,7 @@ export async function register(slug: string, answers: Record<string, AnswerValue
         activities: [],
       };
     }
-    await prisma.contestFormSubmission.create({
+    const submission = await prisma.contestFormSubmission.create({
       data: {
         organizationId: row.organizationId,
         formId: row.id,
@@ -1108,11 +1151,19 @@ export async function register(slug: string, answers: Record<string, AnswerValue
       },
     });
     await assignQuizzes(row.organizationId, person.id, activityIds);
+    const emailStatus = await safelyQueueEmail({
+      organizationId: row.organizationId,
+      formId: row.id,
+      submissionId: submission.id,
+      email,
+      matchedRuleIds: assignment.matchedRuleIds,
+    });
     return {
       outcome: 'existing_id' as const,
       code: person.code,
       message: `You're already registered with BrainPulses. Use your existing Registration ID ${person.code} to log in.`,
       activities: personActivities,
+      emailStatus,
     };
   }
   const sameForm = participants.find(
@@ -1146,7 +1197,7 @@ export async function register(slug: string, answers: Record<string, AnswerValue
       phone: mobile || null,
     },
   });
-  await prisma.contestFormSubmission.create({
+  const submission = await prisma.contestFormSubmission.create({
     data: {
       organizationId: row.organizationId,
       formId: row.id,
@@ -1157,12 +1208,30 @@ export async function register(slug: string, answers: Record<string, AnswerValue
     },
   });
   await assignQuizzes(row.organizationId, created.id, activityIds);
+  const emailStatus = await safelyQueueEmail({
+    organizationId: row.organizationId,
+    formId: row.id,
+    submissionId: submission.id,
+    email,
+    matchedRuleIds: assignment.matchedRuleIds,
+  });
   return {
     outcome: 'created' as const,
     code,
     message: 'Use it to log in. Your quizzes appear after you log in.',
     activities: personActivities,
+    emailStatus,
   };
+}
+
+async function safelyQueueEmail(
+  input: Parameters<typeof queueRegistrationEmail>[0],
+): Promise<EmailStatus> {
+  try {
+    return await queueRegistrationEmail(input);
+  } catch {
+    return 'skipped_disabled';
+  }
 }
 
 type FormWipeTx = {

@@ -6,6 +6,7 @@ import { disconnectPrisma } from './lib/prisma.js';
 import { closeJobQueue } from './lib/queue/queues.js';
 import { bullmqConnection } from './lib/queue/connection.js';
 import { processJobPayload, sweepJobTempFiles } from './lib/queue/processors.js';
+import { requeuePending } from './modules/mail/deliver.js';
 import { QUEUE_NAME, type JobName, type JobPayload, type JobResult } from './lib/queue/types.js';
 import { closeRedis, initRedis, isRedisReady } from './lib/redis.js';
 
@@ -49,6 +50,10 @@ async function main() {
   sweepTimer.unref();
 
   console.log(`[worker] listening queue=${QUEUE_NAME} concurrency=${env.QUEUE_CONCURRENCY}`);
+  void requeuePending().catch((err: unknown) => {
+    const message = err instanceof Error ? err.message : String(err);
+    console.warn('[worker] mail requeue', message);
+  });
 
   let shuttingDown = false;
   const shutdown = async (signal: string) => {

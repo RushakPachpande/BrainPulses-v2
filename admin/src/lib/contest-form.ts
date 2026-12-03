@@ -74,6 +74,12 @@ export type AssignmentRule = {
   joins: Array<'and' | 'or'>;
   conditions: RuleCondition[];
   activityIds: string[];
+  email?: {
+    enabled: boolean;
+    subject?: string;
+    body?: string;
+    accountId?: string | null;
+  };
 };
 export type AssignmentMode = 'all' | 'rules';
 
@@ -244,6 +250,10 @@ export type ContestFormRecord = {
   thankYouShowQuizzes: boolean;
   thankYouButtonLabel: string | null;
   thankYouButtonUrl: string | null;
+  emailEnabled: boolean;
+  emailSubject: string | null;
+  emailBody: string | null;
+  emailAccountId: string | null;
   registrationCount: number;
   quizzes: ContestFormQuiz[];
   createdAt: string;
@@ -268,6 +278,11 @@ export type ContestFormRegistrant = {
   name: string;
   email: string;
   registeredAt: string;
+  emailDelivery: {
+    status: 'pending' | 'queued' | 'sent' | 'skipped' | 'failed';
+    reason: string | null;
+    sentAt: string | null;
+  } | null;
 };
 
 export type ContestFormRegistrantDetail = ContestFormRegistrant & {
@@ -347,6 +362,10 @@ export function emptyDraft(): Omit<ContestFormRecord, 'id' | 'createdAt' | 'upda
     rules: [],
     fallbackActivityIds: [],
     ...emptyThankYou(),
+    emailEnabled: false,
+    emailSubject: '',
+    emailBody: '',
+    emailAccountId: null,
     registrationCount: 0,
     quizzes: [],
   };

@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query';
 import {
   ArrowLeftIcon,
   CopyIcon,
@@ -9,8 +10,11 @@ import {
   XIcon,
 } from 'lucide-react';
 import { ActivityPicker } from '@/components/activity-picker';
+import { EmailBodyEditor } from '@/components/email-body-editor';
 import { StatusPill } from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Switch } from '@/components/ui/switch';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -37,7 +41,12 @@ import {
   type FormField,
   type RuleCondition,
 } from '@/lib/contest-form';
+import { useOrgId } from '@/hooks/use-org-id';
+import { adminQueryKeys } from '@/lib/query-keys';
 import { cn } from '@/lib/utils';
+import { listEmailAccounts } from '@/services/email-accounts';
+
+const DEFAULT_ACCOUNT = '__default__';
 
 export type AssignmentValue = {
   assignmentMode: AssignmentMode;
@@ -407,6 +416,12 @@ function RuleRow({
   onDelete: () => void;
 }) {
   const n = index + 1;
+  const orgId = useOrgId();
+  const accounts = useQuery({
+    queryKey: adminQueryKeys.emailAccounts(orgId),
+    queryFn: ({ signal }) => listEmailAccounts(signal),
+    enabled: Boolean(orgId) && rule.email?.enabled === true,
+  });
   function setCondition(id: string, patch: Partial<RuleCondition>) {
     onChange({
       ...rule,
@@ -576,6 +591,64 @@ function RuleRow({
           invalid={Boolean(issue) && rule.activityIds.length === 0}
           onChange={(activityIds) => onChange({ ...rule, activityIds })}
         />
+        <label className="mt-3 flex items-center justify-between gap-3 text-sm">
+          Own email for this rule
+          <Switch
+            checked={rule.email?.enabled === true}
+            onCheckedChange={(checked) =>
+              onChange({
+                ...rule,
+                email: {
+                  enabled: checked,
+                  subject: rule.email?.subject,
+                  body: rule.email?.body,
+                  accountId: rule.email?.accountId,
+                },
+              })
+            }
+          />
+        </label>
+        {rule.email?.enabled ? (
+          <div className="mt-3 flex flex-col gap-3">
+            <Select
+              value={rule.email.accountId ?? DEFAULT_ACCOUNT}
+              onValueChange={(value) =>
+                onChange({
+                  ...rule,
+                  email: {
+                    ...rule.email!,
+                    accountId: value === DEFAULT_ACCOUNT ? null : value,
+                  },
+                })
+              }
+            >
+              <SelectTrigger aria-label={`Rule ${n} send from`}>
+                <SelectValue placeholder="Default account" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={DEFAULT_ACCOUNT}>Default account</SelectItem>
+                {(accounts.data ?? []).map((account) => (
+                  <SelectItem key={account.id} value={account.id}>
+                    {account.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Input
+              aria-label={`Rule ${n} email subject`}
+              value={rule.email.subject ?? ''}
+              maxLength={160}
+              placeholder="Subject"
+              onChange={(event) =>
+                onChange({ ...rule, email: { ...rule.email!, subject: event.target.value } })
+              }
+            />
+            <EmailBodyEditor
+              value={rule.email.body ?? ''}
+              onChange={(html) => onChange({ ...rule, email: { ...rule.email!, body: html } })}
+            />
+          </div>
+        ) : null}
       </div>
       <div className="flex gap-1 lg:flex-col">
         <Button

@@ -11,13 +11,14 @@ import { assertActivityAccess } from '../activities/service.js';
 import {
   normalizeEmail,
   normalizeMobile,
-  activitiesFor,
   normalizeFields,
   normalizeRules,
+  resolveAssignment,
   validateAnswers,
   type AnswerValue,
   type FormField,
 } from '../contest-forms/rules.js';
+import { queueRegistrationEmail } from '../mail/deliver.js';
 import type { z } from 'zod';
 import type { manualRegistrationSchema, registrationListQuerySchema } from './schema.js';
 
@@ -339,6 +340,7 @@ export async function createManual(
 
   const activityIds = new Set<string>([activity.id]);
   let formId: string | null = null;
+  let matchedRuleIds: string[] = [];
   let answers: Prisma.InputJsonObject | null = null;
   let firstName: string;
   let lastName: string;
@@ -373,8 +375,7 @@ export async function createManual(
     if (phone && !MOBILE_RE.test(phone)) {
       throw badRequest('Enter a 10-digit mobile number.');
     }
-    // Same activities the person would get by registering through the link.
-    const given = activitiesFor({
+    const given = resolveAssignment({
       mode: form.assignmentMode,
       defaultActivityIds: form.quizzes.map((quiz) => quiz.activityId),
       rules: normalizeRules(form.rules),
@@ -382,7 +383,8 @@ export async function createManual(
       fields,
       answers: input.answers,
     });
-    for (const id of given) activityIds.add(id);
+    matchedRuleIds = given.matchedRuleIds;
+    for (const id of given.activityIds) activityIds.add(id);
     formId = form.id;
     answers = storedAnswers(fields, input.answers);
   } else {
@@ -434,8 +436,9 @@ export async function createManual(
           assignedAt: now,
         })),
       });
+      let submissionId: string | null = null;
       if (formId && answers) {
-        await tx.contestFormSubmission.create({
+        const submission = await tx.contestFormSubmission.create({
           data: {
             organizationId,
             formId,
@@ -445,9 +448,27 @@ export async function createManual(
             answers,
           },
         });
+        submissionId = submission.id;
       }
-      return participant;
+      return { participant, submissionId };
     });
+
+    let emailStatus: 'queued' | 'skipped_no_address' | 'skipped_disabled' | undefined;
+    if (created.submissionId && input.sendEmail !== false) {
+      try {
+        emailStatus = await queueRegistrationEmail({
+          organizationId,
+          formId: formId!,
+          submissionId: created.submissionId,
+          email,
+          matchedRuleIds,
+        });
+      } catch {
+        emailStatus = 'skipped_disabled';
+      }
+    } else if (created.submissionId) {
+      emailStatus = 'skipped_disabled';
+    }
 
     await writeAudit({
       organizationId,
@@ -455,15 +476,16 @@ export async function createManual(
       actorUserId: actor.userId,
       action: 'registration.manual',
       targetType: 'participant',
-      targetId: created.id,
-      metadata: { code: created.code, activityId: activity.id, formId },
+      targetId: created.participant.id,
+      metadata: { code: created.participant.code, activityId: activity.id, formId },
     });
     await invalidateDashboard(organizationId);
     return {
-      participantId: created.id,
-      code: created.code,
-      name: created.name,
+      participantId: created.participant.id,
+      code: created.participant.code,
+      name: created.participant.name,
       activity: activity.name,
+      ...(emailStatus ? { emailStatus } : {}),
     };
   } catch (err) {
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {

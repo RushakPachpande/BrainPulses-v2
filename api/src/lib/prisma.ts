@@ -32,6 +32,9 @@ const TENANT_MODELS = new Set([
   'contestRegistrationForm',
   'contestFormQuiz',
   'contestFormSubmission',
+  'emailAccount',
+  'emailOAuthState',
+  'contestEmailLog',
 ]);
 
 /** Operations whose where clause accepts non-unique filters. */

@@ -73,12 +73,20 @@ export type RuleCondition = {
   optionId: string;
 };
 
+export type RuleEmail = {
+  enabled: boolean;
+  subject?: string;
+  body?: string;
+  accountId?: string | null;
+};
+
 export type AssignmentRule = {
   id: string;
   /** Join between conditions[i] and conditions[i+1]. Length is conditions.length - 1. */
   joins: Array<'and' | 'or'>;
   conditions: RuleCondition[];
   activityIds: string[];
+  email?: RuleEmail;
 };
 
 export type AssignmentMode = 'all' | 'rules';
@@ -584,10 +592,43 @@ function conditionMatches(
 }
 
 /**
- * The activities one person gets.
- * Default mode: the ticked list. Rules mode: everything from every rule they match;
- * if they match none, the fallback list.
+ * The activities one person gets, and which rules matched (in form order).
+ * Default mode: the ticked list and no rules. Rules mode: everything from every
+ * rule they match; if they match none, the fallback list.
  */
+export function resolveAssignment(input: {
+  mode: AssignmentMode;
+  defaultActivityIds: string[];
+  rules: AssignmentRule[];
+  fallbackActivityIds: string[];
+  fields: FormField[];
+  answers: Record<string, AnswerValue>;
+}): { activityIds: string[]; matchedRuleIds: string[] } {
+  if (input.mode !== 'rules') {
+    return { activityIds: [...new Set(input.defaultActivityIds)], matchedRuleIds: [] };
+  }
+  const fields = new Map(
+    input.fields.filter((field) => !field.deleted).map((field) => [field.id, field]),
+  );
+  const result = new Set<string>();
+  const matchedRuleIds: string[] = [];
+  for (const rule of input.rules) {
+    if (rule.conditions.length === 0) continue;
+    const hits = rule.conditions.map((condition) =>
+      conditionMatches(condition, fields, input.answers),
+    );
+    const ok = ruleMatchesLeftToRight(hits, rule.joins);
+    if (!ok) continue;
+    matchedRuleIds.push(rule.id);
+    for (const id of rule.activityIds) result.add(id);
+  }
+  if (matchedRuleIds.length === 0) {
+    for (const id of input.fallbackActivityIds) result.add(id);
+  }
+  return { activityIds: [...result], matchedRuleIds };
+}
+
+/** The activities one person gets. */
 export function activitiesFor(input: {
   mode: AssignmentMode;
   defaultActivityIds: string[];
@@ -596,24 +637,7 @@ export function activitiesFor(input: {
   fields: FormField[];
   answers: Record<string, AnswerValue>;
 }): string[] {
-  if (input.mode !== 'rules') return [...new Set(input.defaultActivityIds)];
-  const fields = new Map(
-    input.fields.filter((field) => !field.deleted).map((field) => [field.id, field]),
-  );
-  const result = new Set<string>();
-  let matched = false;
-  for (const rule of input.rules) {
-    if (rule.conditions.length === 0) continue;
-    const hits = rule.conditions.map((condition) =>
-      conditionMatches(condition, fields, input.answers),
-    );
-    const ok = ruleMatchesLeftToRight(hits, rule.joins);
-    if (!ok) continue;
-    matched = true;
-    for (const id of rule.activityIds) result.add(id);
-  }
-  if (!matched) for (const id of input.fallbackActivityIds) result.add(id);
-  return [...result];
+  return resolveAssignment(input).activityIds;
 }
 
 /** Every activity the form can give: the union used for counts and for the form's activity list. */
@@ -680,7 +704,22 @@ export function normalizeRule(raw: unknown): AssignmentRule | null {
     const edge = base[i];
     joins.push(edge === 'or' || edge === 'and' ? edge : legacy);
   }
-  return { id: row.id, joins, conditions, activityIds };
+  const email = normalizeRuleEmail((row as { email?: unknown }).email);
+  return { id: row.id, joins, conditions, activityIds, ...(email ? { email } : {}) };
+}
+
+function normalizeRuleEmail(value: unknown): RuleEmail | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const email = value as Partial<RuleEmail>;
+  if (typeof email.enabled !== 'boolean') return undefined;
+  return {
+    enabled: email.enabled,
+    ...(typeof email.subject === 'string' ? { subject: email.subject } : {}),
+    ...(typeof email.body === 'string' ? { body: email.body } : {}),
+    ...(typeof email.accountId === 'string' || email.accountId === null
+      ? { accountId: email.accountId }
+      : {}),
+  };
 }
 
 export function normalizeRules(value: unknown): AssignmentRule[] {

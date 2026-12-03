@@ -27,6 +27,7 @@ export function RegisterSuccess({
   slug,
   thankYou,
   activities,
+  emailedTo,
   onCopy,
 }: {
   headingRef: RefObject<HTMLHeadingElement | null>;
@@ -37,6 +38,7 @@ export function RegisterSuccess({
   thankYou?: PublicThankYou;
   /** This person's own quizzes, from the register response. Falls back to the form's list. */
   activities?: PublicThankYouQuiz[];
+  emailedTo?: string | null;
   onCopy: () => void;
 }) {
   if (!thankYou?.enabled) {
@@ -53,6 +55,12 @@ export function RegisterSuccess({
           {firstName ? `, ${firstName}` : ''}.
         </p>
         <RegistrationId code={code} onCopy={onCopy} />
+        {emailedTo ? (
+          <p className="note" role="status">
+            We&apos;ve also emailed your Registration ID to {emailedTo}. Check your spam folder if
+            you don&apos;t see it.
+          </p>
+        ) : null}
         <Link className="submit next" to="/login" target="_blank" rel="noopener noreferrer">
           Log in to BrainPulses <ArrowRight aria-hidden />
         </Link>
@@ -84,6 +92,12 @@ export function RegisterSuccess({
         {firstName ? `, ${firstName}` : ''}.
       </p>
       <RegistrationId code={code} onCopy={onCopy} />
+      {emailedTo ? (
+        <p className="note" role="status">
+          We&apos;ve also emailed your Registration ID to {emailedTo}. Check your spam folder if you
+          don&apos;t see it.
+        </p>
+      ) : null}
       {thankYou.kind === 'image' && thankYou.image ? (
         <img
           className="thanks-image"

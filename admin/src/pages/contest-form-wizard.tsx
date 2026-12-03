@@ -24,6 +24,7 @@ import { ContestFormBuilder } from '@/components/contest-form-builder';
 import { ContestFormCreateDialog } from '@/components/contest-form-create-dialog';
 import { ContestFormPreview } from '@/components/contest-form-preview';
 import { ContestFormRules, Note } from '@/components/contest-form-rules';
+import { RegistrationEmailCard } from '@/components/registration-email-card';
 import { ContestFormSettingsPanel } from '@/components/contest-form-settings-panel';
 import { ContestFormShareCard } from '@/components/contest-form-share-card';
 import { ContestFormSummary } from '@/components/contest-form-summary';
@@ -244,6 +245,10 @@ export function ContestFormWizardPage({ mode }: { mode: 'create' | 'edit' }) {
       thankYouShowQuizzes: thankYou.thankYouShowQuizzes,
       thankYouButtonLabel: thankYou.thankYouButtonLabel.trim() || null,
       thankYouButtonUrl: thankYou.thankYouButtonUrl.trim() || null,
+      emailEnabled: draft.emailEnabled,
+      emailSubject: draft.emailSubject?.trim() || null,
+      emailBody: draft.emailBody?.trim() || null,
+      emailAccountId: draft.emailAccountId,
     };
     setBusy(true);
     try {
@@ -600,6 +605,14 @@ export function ContestFormWizardPage({ mode }: { mode: 'create' | 'edit' }) {
             issues={issueMap}
             onChange={(partial) => patch(partial)}
             onBackToFields={() => setStep(1)}
+          />
+          <RegistrationEmailCard
+            formId={draft.id}
+            enabled={draft.emailEnabled}
+            subject={draft.emailSubject ?? ''}
+            body={draft.emailBody ?? ''}
+            accountId={draft.emailAccountId}
+            onChange={patch}
           />
           <WhoCanRegister draft={draft} issues={issueMap} onChange={patch} />
           <RegistrationIdSettings draft={draft} onChange={patch} />
@@ -1273,6 +1286,10 @@ function recordToDraft(record: ContestFormRecord): Draft {
     thankYouShowQuizzes: record.thankYouShowQuizzes ?? false,
     thankYouButtonLabel: record.thankYouButtonLabel ?? '',
     thankYouButtonUrl: record.thankYouButtonUrl ?? '',
+    emailEnabled: record.emailEnabled ?? false,
+    emailSubject: record.emailSubject ?? '',
+    emailBody: record.emailBody ?? '',
+    emailAccountId: record.emailAccountId ?? null,
     registrationCount: record.registrationCount,
     // In rules mode the server's list is everything the rules can give; the ticked list starts empty.
     quizzes: (record.assignmentMode ?? 'all') === 'all' ? record.quizzes : [],

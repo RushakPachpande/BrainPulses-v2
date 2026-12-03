@@ -139,9 +139,9 @@ export function pendingRelative(organizationId: string, fileName: string): strin
 export function storageRelativeForInitiate(
   organizationId: string,
   fileName: string,
-  purpose?: 'catalog' | 'question',
+  purpose?: 'catalog' | 'question' | 'email',
 ): string {
-  if (purpose === 'catalog' || purpose === 'question') {
+  if (purpose === 'catalog' || purpose === 'question' || purpose === 'email') {
     return pendingRelative(organizationId, fileName);
   }
   return relativeUploadKey(organizationId, [], fileName);

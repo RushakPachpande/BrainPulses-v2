@@ -93,6 +93,36 @@ enum SettingGroup {
   general
 }
 
+enum EmailProvider {
+  microsoft
+  google
+  zoho
+}
+
+enum EmailConnectionStatus {
+  not_connected
+  connected
+  needs_reconnect
+}
+
+enum ZohoDataCenter {
+  com
+  eu
+  in
+  com_au
+  jp
+  ca
+  sa
+}
+
+enum EmailLogStatus {
+  pending
+  queued
+  sent
+  skipped
+  failed
+}
+
 enum ActorType {
   user
   participant
@@ -158,6 +188,9 @@ model Organization {
   contestForms             ContestRegistrationForm[]
   contestFormQuizzes       ContestFormQuiz[]
   contestFormSubmissions   ContestFormSubmission[]
+  emailAccounts            EmailAccount[]
+  emailOAuthStates         EmailOAuthState[]
+  contestEmailLogs         ContestEmailLog[]
 
   @@map("organizations")
 }
@@ -180,6 +213,7 @@ model User {
   reattemptGrants      ReattemptGrant[]
   contestFormsCreated  ContestRegistrationForm[] @relation("ContestFormCreatedBy")
   contestFormsUpdated  ContestRegistrationForm[] @relation("ContestFormUpdatedBy")
+  emailOAuthStates     EmailOAuthState[]
 
   @@map("users")
 }
@@ -694,6 +728,10 @@ model ContestRegistrationForm {
   retiredSlugs           String[]          @default([]) @map("retired_slugs")
   linkActive             Boolean           @default(true) @map("link_active")
   emailOnQuiz            Boolean           @default(true) @map("email_on_quiz")
+  emailEnabled           Boolean           @default(false) @map("email_enabled")
+  emailSubject           String?           @map("email_subject") @db.VarChar(160)
+  emailBody              String?           @map("email_body") @db.Text
+  emailAccountId         String?           @map("email_account_id") @db.Uuid
   domainRestriction      Boolean           @default(false) @map("domain_restriction")
   allowedDomains         String[]          @default([]) @map("allowed_domains")
   domainMessage          String            @default("Please use your {domains} email address to register.") @map("domain_message") @db.VarChar(160)
@@ -727,9 +765,12 @@ model ContestRegistrationForm {
   thankYouImage FileObject?             @relation("ContestFormThankYouImage", fields: [thankYouImageFileId], references: [id], onDelete: SetNull)
   quizzes       ContestFormQuiz[]
   submissions   ContestFormSubmission[]
+  emailAccount  EmailAccount?           @relation(fields: [emailAccountId], references: [id], onDelete: SetNull)
+  emailLogs     ContestEmailLog[]
 
   @@index([organizationId, createdAt])
   @@index([organizationId, thankYouImageFileId])
+  @@index([organizationId, emailAccountId])
   @@map("contest_registration_forms")
 }
 
@@ -762,10 +803,89 @@ model ContestFormSubmission {
   organization Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   form         ContestRegistrationForm @relation(fields: [formId], references: [id], onDelete: Cascade)
   participant  Participant             @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  emailLogs    ContestEmailLog[]
 
   @@unique([formId, participantId])
   @@index([organizationId, formId])
   @@map("contest_form_submissions")
+}
+
+model EmailAccount {
+  id                     String                @id @default(uuid()) @db.Uuid
+  organizationId         String                @map("organization_id") @db.Uuid
+  name                   String                @db.VarChar(80)
+  provider               EmailProvider
+  clientId               String                @map("client_id") @db.VarChar(200)
+  clientSecretEncrypted  String                @map("client_secret_encrypted") @db.Text
+  tenantId               String?               @map("tenant_id") @db.VarChar(80)
+  zohoDataCenter         ZohoDataCenter?       @map("zoho_data_center")
+  zohoAccountId          String?               @map("zoho_account_id") @db.VarChar(80)
+  senderName             String                @map("sender_name") @db.VarChar(120)
+  connectedAddress       String?               @map("connected_address") @db.VarChar(320)
+  refreshTokenEncrypted  String?               @map("refresh_token_encrypted") @db.Text
+  accessTokenEncrypted   String?               @map("access_token_encrypted") @db.Text
+  accessTokenExpiresAt   DateTime?             @map("access_token_expires_at") @db.Timestamptz(3)
+  isDefault              Boolean               @default(false) @map("is_default")
+  enabled                Boolean               @default(true)
+  connectionStatus       EmailConnectionStatus @default(not_connected) @map("connection_status")
+  secretExpiresOn        DateTime?             @map("secret_expires_on") @db.Date
+  lastTestAt             DateTime?             @map("last_test_at") @db.Timestamptz(3)
+  lastTestError          String?               @map("last_test_error") @db.VarChar(500)
+  createdAt              DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organization Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  oauthStates  EmailOAuthState[]
+  forms        ContestRegistrationForm[]
+  emailLogs    ContestEmailLog[]
+
+  @@index([organizationId, createdAt])
+  @@map("email_accounts")
+}
+
+model EmailOAuthState {
+  id                     String    @id @default(uuid()) @db.Uuid
+  organizationId         String    @map("organization_id") @db.Uuid
+  accountId              String    @map("account_id") @db.Uuid
+  userId                 String    @map("user_id") @db.Uuid
+  stateHash              String    @unique @map("state_hash") @db.VarChar(64)
+  codeVerifierEncrypted  String    @map("code_verifier_encrypted") @db.Text
+  expiresAt              DateTime  @map("expires_at") @db.Timestamptz(3)
+  usedAt                 DateTime? @map("used_at") @db.Timestamptz(3)
+  createdAt              DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  account      EmailAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([accountId])
+  @@index([expiresAt])
+  @@map("email_oauth_states")
+}
+
+model ContestEmailLog {
+  id             String         @id @default(uuid()) @db.Uuid
+  organizationId String         @map("organization_id") @db.Uuid
+  formId         String         @map("form_id") @db.Uuid
+  submissionId   String         @map("submission_id") @db.Uuid
+  ruleId         String?        @map("rule_id") @db.VarChar(80)
+  accountId      String?        @map("account_id") @db.Uuid
+  /// Initial registration send is idempotent. Resend and test are separate rows.
+  kind           String         @default("registration") @db.VarChar(20)
+  status         EmailLogStatus @default(pending)
+  reason         String?        @db.VarChar(500)
+  attempts       Int            @default(0)
+  sentAt         DateTime?      @map("sent_at") @db.Timestamptz(3)
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  organization Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  form         ContestRegistrationForm @relation(fields: [formId], references: [id], onDelete: Cascade)
+  submission   ContestFormSubmission   @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  account      EmailAccount?           @relation(fields: [accountId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, formId, createdAt])
+  @@index([submissionId, kind])
+  @@map("contest_email_logs")
 }
 
 model AuditEvent {
