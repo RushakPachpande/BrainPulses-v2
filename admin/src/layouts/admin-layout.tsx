@@ -91,6 +91,7 @@ const nav: NavGroupItem[] = [
     end: false,
     children: [
       { to: '/settings', label: 'General', end: true },
+      { to: '/settings/email-accounts', label: 'Email accounts', end: true },
       { to: '/users', label: 'Users', end: true },
       { to: '/settings/design-system', label: 'Design System', end: true },
     ],

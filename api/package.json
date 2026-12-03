@@ -58,6 +58,7 @@
     "jsonwebtoken": "^9.0.3",
     "libphonenumber-js": "^1.13.16",
     "multer": "^2.5.0",
+    "oauth4webapi": "^3.8.9",
     "pg": "^8.23.1",
     "rate-limit-redis": "^6.0.2",
     "temporal-polyfill": "^1.0.8",

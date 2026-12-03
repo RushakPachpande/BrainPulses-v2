@@ -73,6 +73,11 @@ export const pageMeta: Record<string, PageMeta> = {
     description: "One row per student per quiz. Scores show each student's best attempt.",
   },
   '/settings': { crumb: 'BrainPulses / Settings / General Settings', title: 'General Settings' },
+  '/settings/email-accounts': {
+    crumb: 'BrainPulses / Settings / Email accounts',
+    title: 'Email accounts',
+    description: 'Mailboxes BrainPulses can send registration emails from.',
+  },
   '/settings/design-system': {
     crumb: 'BrainPulses / Settings / Design System',
     title: 'Design System',

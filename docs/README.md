@@ -26,6 +26,7 @@
 | [Release checklist](engineering/RELEASE_CHECKLIST.md) | Release gate | Template |
 | [VPS deploy (short)](../DEPLOY.md) | Root quick reference: `setup.sh` / `update-deploy.sh` | Current |
 | [VPS deploy (detailed)](ops/DEPLOY.md) | Production bootstrap, PM2, nginx, update runbook | Current |
+| [Email accounts OAuth](ops/EMAIL_ACCOUNTS_OAUTH.md) | Microsoft / Gmail / Zoho credentials, redirect URI, Connect for registration mail | Current |
 | [Repository audit](REPOSITORY_AUDIT.md) | Live architecture + mission decisions | Current |
 | [Queue system](QUEUE_SYSTEM.md) | BullMQ jobs, handshake, backpressure | Current |
 | [PM2](PM2_CONFIGURATION.md) | API + worker ecosystem | Current |

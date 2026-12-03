@@ -238,6 +238,10 @@ export function createApp() {
     lazyRouter(() => import('./modules/dashboard/routes.js').then((m) => m.dashboardRouter)),
   );
   app.use(
+    '/api/settings/email-accounts',
+    lazyRouter(() => import('./modules/mail/routes.js').then((m) => m.emailAccountsRouter)),
+  );
+  app.use(
     '/api/settings',
     lazyRouter(() => import('./modules/settings/routes.js').then((m) => m.settingsRouter)),
   );

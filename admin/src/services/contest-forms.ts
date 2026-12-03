@@ -40,6 +40,10 @@ export type SaveContestFormPayload = {
   thankYouShowQuizzes?: boolean;
   thankYouButtonLabel?: string | null;
   thankYouButtonUrl?: string | null;
+  emailEnabled?: boolean;
+  emailSubject?: string | null;
+  emailBody?: string | null;
+  emailAccountId?: string | null;
 };
 
 export function getContestFormOverview(signal?: AbortSignal) {
@@ -113,4 +117,27 @@ export function giveContestFormQuizzes(id: string, activityIds: string[]) {
 /** Checks the signed-in admin's password before editing a saved form or unlocking contact fields. */
 export function confirmContestFormPassword(password: string) {
   return apiPostData<{ confirmed: true }>('/api/contest-forms/confirm-password', { password });
+}
+
+export function previewContestEmail(
+  id: string,
+  body: { subject: string; body: string; accountId: string | null },
+) {
+  return apiPostData<{ subject: string; html: string; text: string }>(
+    `/api/contest-forms/${id}/email-preview`,
+    body,
+  );
+}
+
+export function sendContestEmailTest(
+  id: string,
+  body: { subject: string; body: string; accountId: string | null; to: string },
+) {
+  return apiPostData<{ sent: true }>(`/api/contest-forms/${id}/email-test`, body);
+}
+
+export function resendContestEmail(formId: string, submissionId: string) {
+  return apiPostData<{ emailStatus: string }>(
+    `/api/contest-forms/${formId}/submissions/${submissionId}/resend-email`,
+  );
 }

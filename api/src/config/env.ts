@@ -88,6 +88,16 @@ const envSchema = z
     TWILIO_ACCOUNT_SID: z.string().optional(),
     TWILIO_AUTH_TOKEN: z.string().optional(),
     TWILIO_FROM_NUMBER: z.string().optional(),
+    /** 32-byte key, base64. Encrypts mailbox client secrets and OAuth tokens. */
+    SETTINGS_ENCRYPTION_KEY: z.string().optional(),
+    /** Public API origin used as the OAuth redirect base. No trailing path. */
+    API_PUBLIC_URL: z.string().default('http://localhost:3002'),
+    /** Admin app origin for the OAuth return redirect. */
+    ADMIN_APP_URL: z.string().default('http://localhost:5173'),
+    /** Participant app origin used in {login_link}. */
+    PARTICIPANT_APP_URL: z.string().default('http://localhost:5174'),
+    /** `log` records the subject and skips the provider. `live` sends. */
+    EMAIL_TRANSPORT: z.enum(['log', 'live']).optional(),
   })
   .superRefine((data, ctx) => {
     if (data.NODE_ENV !== 'production') return;
@@ -103,6 +113,13 @@ const envSchema = z
         code: z.ZodIssueCode.custom,
         path: ['COOKIE_SECURE'],
         message: 'COOKIE_SECURE must be true in production.',
+      });
+    }
+    if (!data.SETTINGS_ENCRYPTION_KEY) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['SETTINGS_ENCRYPTION_KEY'],
+        message: 'SETTINGS_ENCRYPTION_KEY is required in production.',
       });
     }
     if (data.TWILIO_ENABLED) {
