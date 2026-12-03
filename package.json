@@ -9,13 +9,10 @@
   "scripts": {
     "// workspace": "Install and run packages from the repo root. Production VPS uses api + admin + participant (see docs/ops/DEPLOY.md).",
     "cleaninstall": "npm ci --prefix api && npm ci --prefix admin && npm ci --prefix participant",
-    "cleaninstall:deploy": "npm ci --prefix api && npm ci --prefix admin && npm ci --prefix participant",
     "audit:all": "npm audit --prefix api && npm audit --prefix admin && npm audit --prefix participant && npm audit --prefix participant",
     "install": "npm install --prefix api && npm install --prefix admin && npm install --prefix participant",
-    "install:deploy": "npm install --prefix api && npm install --prefix admin && npm install --prefix participant",
     "dev": "concurrently -n api,admin,participant -c blue,magenta,green \"npm run dev:api\" \"npm run dev:admin\" \"npm run dev:participant\"",
     "build": "npm run build:api && npm run build:admin && npm run build:participant",
-    "build:deploy": "npm run build:api && npm run build:admin && npm run build:participant",
     "lint": "npm run lint:api && npm run lint:admin && npm run lint:participant",
     "typecheck": "npm run typecheck:api && npm run typecheck:admin && npm run typecheck:participant",
     "format": "npm run format:api && npm run format:admin && npm run format:participant",
@@ -83,9 +80,13 @@
     "check:fix:participant": "npm run check:fix --prefix participant",
     "verify:participant": "npm run verify --prefix participant",
     "design:tokens:participant": "npm run design:tokens --prefix participant",
-    "tailwindcss:upgrade:participant": "npm run tailwindcss:upgrade --prefix participant"
+    "tailwindcss:upgrade:participant": "npm run tailwindcss:upgrade --prefix participant",
+    "// custom": "custom scripts",
+    "cleaninstall:build": "npm ci --prefix api && npm ci --prefix admin && npm ci --prefix participant && npm run build --prefix api && npm run build --prefix admin && npm run build --prefix participant && prisma migrate deploy --prefix api && prisma generate --prefix api",
+    "build:deploy": "npm run build --prefix api && npm run build --prefix admin && npm run build --prefix participant && prisma migrate deploy --prefix api && prisma generate --prefix api"
   },
   "devDependencies": {
-    "concurrently": "^10.0.7"
+    "concurrently": "^10.0.7",
+    "npm-check-updates": "^17.2.5"
   }
 }
