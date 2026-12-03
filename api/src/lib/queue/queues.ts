@@ -75,6 +75,9 @@ export async function closeJobQueue(): Promise<void> {
   queue = null;
 }
 
+/** Unspecified priority is below registration mail (priority 1). Lower number runs first. */
+const DEFAULT_JOB_PRIORITY = 10;
+
 function defaultJobOptions(
   name: JobName,
   opts?: { jobId?: string; priority?: number },
@@ -83,7 +86,7 @@ function defaultJobOptions(
     jobId: opts?.jobId,
     attempts: attemptsForJob(name),
     backoff: { type: 'exponential', delay: env.QUEUE_BACKOFF_MS },
-    priority: opts?.priority,
+    priority: opts?.priority ?? DEFAULT_JOB_PRIORITY,
   };
 }
 

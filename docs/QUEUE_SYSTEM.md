@@ -20,6 +20,11 @@ Local/dev: `npm run dev:api` starts only the HTTP API. Jobs run in-process whene
 | `report.assessment-export` | `GET /api/assessment-reports/export` | Same |
 | `import.participants` | `POST /api/participants/import` | Queued import JSON |
 | `import.bank-questions` | `POST /api/banks/:id/import` | Queued import JSON. Idempotency key becomes the job id. |
+| `mail.registration` | After a registration is saved | Sends that participant’s registration email. Job payload is only org + email-log id. |
+
+Registration mail uses **priority 1**; other jobs default to priority **10** (lower number runs first). If Redis is down or the queue is at capacity, the `ContestEmailLog` row stays `pending` (nothing is dropped). The worker requeues pending mail on startup and every 60 seconds.
+
+For ~100–200 registrations/min, prefer `QUEUE_CONCURRENCY=4` in production if Graph/Gmail sends take about a second each. Raise carefully: provider throttling still applies. Keep `brainpulses-worker` running and `QUEUE_INLINE=false` in production.
 
 ## Client handshake
 

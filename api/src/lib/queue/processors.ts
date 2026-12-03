@@ -126,13 +126,18 @@ export async function processJobPayload(
     case 'import.bank-questions':
       return processImport(payload);
     case 'mail.registration': {
-      const { deliverRegistrationEmail } = await import('../../modules/mail/deliver.js');
+      const { deliverRegistrationEmail, markMailLogFailed } =
+        await import('../../modules/mail/deliver.js');
       const { RetryableMailError } = await import('../../modules/mail/oauth.js');
       try {
         const outcome = await deliverRegistrationEmail(payload.logId, payload.organizationId);
         return { kind: 'mail', status: outcome.status === 'sent' ? 'sent' : outcome.status };
       } catch (err) {
         if (err instanceof RetryableMailError) throw err;
+        const reason = err instanceof Error ? err.message : 'Send failed.';
+        await markMailLogFailed(payload.logId, payload.organizationId, reason).catch(
+          () => undefined,
+        );
         return { kind: 'mail', status: 'failed' };
       }
     }

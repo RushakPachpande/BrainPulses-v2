@@ -164,37 +164,75 @@ export async function queueRegistrationEmail(input: {
   return 'queued';
 }
 
-async function enqueueMailLog(logId: string, organizationId: string) {
+/** BullMQ: lower number runs first. Default bulk jobs use 10; mail stays ahead. */
+export const MAIL_JOB_PRIORITY = 1;
+
+export const PENDING_REQUEUE_BATCH = 50;
+
+async function enqueueMailLog(
+  logId: string,
+  organizationId: string,
+): Promise<'queued' | 'deferred'> {
   try {
     await enqueueJob(
       'mail.registration',
       { type: 'mail.registration', organizationId, logId },
-      { jobId: `mail-${logId}` },
+      { jobId: `mail-${logId}`, priority: MAIL_JOB_PRIORITY },
     );
     await prisma.contestEmailLog.updateMany({
       where: { id: logId, organizationId, status: 'pending' },
       data: { status: 'queued' },
     });
+    return 'queued';
   } catch {
     await prisma.contestEmailLog.updateMany({
       where: { id: logId, organizationId, status: { in: ['pending', 'queued'] } },
       data: { status: 'pending', reason: 'Waiting to send.' },
     });
+    return 'deferred';
   }
 }
 
-export async function requeuePending(organizationId?: string) {
-  const rows = await prisma.contestEmailLog.findMany({
-    where: {
-      status: 'pending',
-      ...(organizationId ? { organizationId } : {}),
-    },
-    select: { id: true, organizationId: true },
-    take: 20,
-  });
-  for (const row of rows) {
-    await enqueueMailLog(row.id, row.organizationId);
+/** Drain pending registration mail into BullMQ. Stops when a batch is empty or enqueue defers. */
+export async function requeuePending(organizationId?: string): Promise<{ enqueued: number }> {
+  let enqueued = 0;
+  for (;;) {
+    const rows = await prisma.contestEmailLog.findMany({
+      where: {
+        status: 'pending',
+        ...(organizationId ? { organizationId } : {}),
+      },
+      select: { id: true, organizationId: true },
+      orderBy: { createdAt: 'asc' },
+      take: PENDING_REQUEUE_BATCH,
+    });
+    if (rows.length === 0) return { enqueued };
+    for (const row of rows) {
+      const result = await enqueueMailLog(row.id, row.organizationId);
+      if (result === 'deferred') return { enqueued };
+      enqueued += 1;
+    }
+    if (rows.length < PENDING_REQUEUE_BATCH) return { enqueued };
   }
+}
+
+/** Mark an in-flight mail log failed so the people list does not stay Queued forever. */
+export async function markMailLogFailed(
+  logId: string,
+  organizationId: string,
+  reason: string,
+): Promise<void> {
+  await prisma.contestEmailLog.updateMany({
+    where: {
+      id: logId,
+      organizationId,
+      status: { in: ['pending', 'queued'] },
+    },
+    data: {
+      status: 'failed',
+      reason: reason.replace(/\s+/g, ' ').trim().slice(0, 500) || 'Send failed.',
+    },
+  });
 }
 
 function namesFromAnswers(fields: FormField[], answers: Record<string, AnswerValue>) {
