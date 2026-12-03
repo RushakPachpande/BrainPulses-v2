@@ -131,7 +131,7 @@ export function previewContestEmail(
 
 export function sendContestEmailTest(
   id: string,
-  body: { subject: string; body: string; accountId: string | null },
+  body: { subject: string; body: string; accountId: string | null; to: string },
 ) {
   return apiPostData<{ sent: true }>(`/api/contest-forms/${id}/email-test`, body);
 }

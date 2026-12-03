@@ -63,8 +63,8 @@ export function connectEmailAccount(id: string) {
   return apiPostData<{ url: string }>(`/api/settings/email-accounts/${id}/connect`, {});
 }
 
-export function testEmailAccount(id: string) {
-  return apiPostData<{ sent: true }>(`/api/settings/email-accounts/${id}/test`, {});
+export function testEmailAccount(id: string, to: string) {
+  return apiPostData<{ sent: true }>(`/api/settings/email-accounts/${id}/test`, { to });
 }
 
 export async function uploadEmailImage(file: File) {

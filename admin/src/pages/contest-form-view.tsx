@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -29,6 +29,8 @@ import { Toolbar } from '@/components/toolbar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Field, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
 import {
   Select,
   SelectContent,
@@ -642,9 +644,14 @@ export function ContestFormViewPage() {
 }
 
 function RegistrationEmailSummary({ form }: { form: ContestFormRecord }) {
+  const auth = useAuth();
   const orgId = useOrgId();
+  const testToId = useId();
   const [preview, setPreview] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [testTo, setTestTo] = useState(() =>
+    auth.status === 'authenticated' ? auth.user.email : '',
+  );
   const previewRef = useRef<HTMLDivElement>(null);
   const accounts = useQuery({
     queryKey: adminQueryKeys.emailAccounts(orgId),
@@ -676,10 +683,15 @@ function RegistrationEmailSummary({ form }: { form: ContestFormRecord }) {
   }
 
   async function onTest() {
+    const to = testTo.trim();
+    if (!to) {
+      toast.error('Enter an email address for the test.');
+      return;
+    }
     setBusy(true);
     try {
-      await sendContestEmailTest(form.id, copy);
-      toast.success('Test email sent to you.');
+      await sendContestEmailTest(form.id, { ...copy, to });
+      toast.success(`Test email sent to ${to}.`);
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : 'Could not send the test.');
     } finally {
@@ -717,12 +729,28 @@ function RegistrationEmailSummary({ form }: { form: ContestFormRecord }) {
             : `${ruleEmails} ${ruleEmails === 1 ? 'rule sends' : 'rules send'} its own email`
         }
       />
+      <Field>
+        <FieldLabel htmlFor={testToId}>Send test to</FieldLabel>
+        <Input
+          id={testToId}
+          type="email"
+          autoComplete="email"
+          value={testTo}
+          onChange={(event) => setTestTo(event.target.value)}
+          placeholder="name@example.com"
+        />
+      </Field>
       <div className="flex flex-wrap gap-2">
         <Button type="button" variant="outline" disabled={busy} onClick={() => void onPreview()}>
           Preview email
         </Button>
-        <Button type="button" variant="outline" disabled={busy} onClick={() => void onTest()}>
-          Send me a test
+        <Button
+          type="button"
+          variant="outline"
+          disabled={busy || !testTo.trim()}
+          onClick={() => void onTest()}
+        >
+          Send test
         </Button>
       </div>
       {preview ? (

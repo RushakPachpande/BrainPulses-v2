@@ -13,6 +13,7 @@ import {
   contestQuizzesQuerySchema,
   fieldImageParamSchema,
   emailCopySchema,
+  emailTestSchema,
   giveQuizzesSchema,
   idParamSchema,
   imageParamSchema,
@@ -98,7 +99,7 @@ contestFormsRouter.post(
 contestFormsRouter.post(
   '/:id/email-test',
   requireOrgAccess('edit'),
-  validate({ params: idParamSchema, body: emailCopySchema }),
+  validate({ params: idParamSchema, body: emailTestSchema }),
   controller.emailTest,
 );
 contestFormsRouter.get(

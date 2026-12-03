@@ -350,12 +350,12 @@ export async function previewRegistrationCopy(
 
 export async function sendRegistrationTest(
   organizationId: string,
-  userId: string,
   formId: string,
-  input: { subject: string; body: string; accountId: string | null },
+  input: { subject: string; body: string; accountId: string | null; to: string },
 ) {
-  const user = await prisma.user.findFirst({ where: { id: userId }, select: { email: true } });
-  if (!user?.email) throw badRequest('Your user has no email address for the test.');
+  const to = input.to.trim();
+  if (!to)
+    throw badRequest('Enter an email address for the test.', { to: 'Enter an email address.' });
   const accountId = await resolveAccountId(organizationId, input.accountId);
   if (!accountId) throw badRequest('Choose a connected email account first.');
   const account = await prisma.emailAccount.findFirst({ where: { organizationId, id: accountId } });
@@ -367,7 +367,7 @@ export async function sendRegistrationTest(
   const result = await deliverMessage(organizationId, account.id, {
     fromName: account.senderName,
     fromAddress: account.connectedAddress ?? '',
-    to: user.email,
+    to,
     subject: rendered.subject,
     html: rendered.html,
     text: rendered.text,

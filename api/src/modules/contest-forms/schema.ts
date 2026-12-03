@@ -150,6 +150,10 @@ export const emailCopySchema = z
   })
   .strict();
 
+export const emailTestSchema = emailCopySchema.extend({
+  to: z.string().trim().email().max(320),
+});
+
 export const giveQuizzesSchema = z
   .object({
     activityIds: z.array(z.string().uuid()).min(1).max(50),

@@ -25,3 +25,9 @@ export const accountBodySchema = z
 export const accountUpdateSchema = accountBodySchema.partial();
 
 export const idParamSchema = z.object({ id: z.string().uuid() });
+
+export const accountTestSchema = z
+  .object({
+    to: z.string().trim().email().max(320),
+  })
+  .strict();

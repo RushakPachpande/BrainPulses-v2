@@ -121,7 +121,11 @@ export function EmailAccountsPage() {
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [testAccount, setTestAccount] = useState<EmailAccount | null>(null);
+  const [testTo, setTestTo] = useState('');
   const formId = useId();
+  const testFormId = useId();
+  const adminEmail = auth.status === 'authenticated' ? auth.user.email : '';
 
   const accountsQuery = useQuery({
     queryKey: adminQueryKeys.emailAccounts(orgId),
@@ -209,11 +213,24 @@ export function EmailAccountsPage() {
     }
   }
 
-  async function onTest(account: EmailAccount) {
-    setBusyId(account.id);
+  function openTest(account: EmailAccount) {
+    setTestAccount(account);
+    setTestTo(adminEmail);
+  }
+
+  async function onSendTest(event: FormEvent) {
+    event.preventDefault();
+    if (!testAccount) return;
+    const to = testTo.trim();
+    if (!to) {
+      toast.error('Enter an email address for the test.');
+      return;
+    }
+    setBusyId(testAccount.id);
     try {
-      await testEmailAccount(account.id);
-      toast.success('Test email sent to you.');
+      await testEmailAccount(testAccount.id, to);
+      toast.success(`Test email sent to ${to}.`);
+      setTestAccount(null);
       await refresh();
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : 'The test email failed.');
@@ -344,7 +361,7 @@ export function EmailAccountsPage() {
                       type="button"
                       variant="outline"
                       disabled={!canManage || busyId === account.id}
-                      onClick={() => void onTest(account)}
+                      onClick={() => openTest(account)}
                     >
                       <SendIcon data-icon="inline-start" />
                       Send test
@@ -548,6 +565,56 @@ export function EmailAccountsPage() {
             </Button>
             <Button type="submit" form={formId} disabled={saving || !canManage}>
               {saving ? 'Saving…' : 'Save and connect'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={Boolean(testAccount)}
+        onOpenChange={(next) => {
+          if (!next) setTestAccount(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Send test email</DialogTitle>
+            <DialogDescription>
+              {testAccount
+                ? `Sends a short message from ${testAccount.name}${
+                    testAccount.connectedAddress ? ` (${testAccount.connectedAddress})` : ''
+                  }.`
+                : 'Sends a short message from this mailbox.'}
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            id={testFormId}
+            className="flex flex-col gap-4"
+            onSubmit={(event) => void onSendTest(event)}
+          >
+            <Field>
+              <FieldLabel htmlFor={`${testFormId}-to`}>Send to</FieldLabel>
+              <Input
+                id={`${testFormId}-to`}
+                type="email"
+                autoComplete="email"
+                value={testTo}
+                onChange={(event) => setTestTo(event.target.value)}
+                placeholder="name@example.com"
+                required
+              />
+            </Field>
+          </form>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setTestAccount(null)}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              form={testFormId}
+              disabled={!canManage || Boolean(busyId) || !testTo.trim()}
+            >
+              {busyId ? 'Sending…' : 'Send test'}
             </Button>
           </DialogFooter>
         </DialogContent>

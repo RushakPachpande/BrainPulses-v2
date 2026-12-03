@@ -485,21 +485,22 @@ export async function deliverMessage(
   return result;
 }
 
-export async function sendTest(organizationId: string, userId: string, id: string) {
+export async function sendTest(organizationId: string, id: string, toAddress: string) {
   const account = await prisma.emailAccount.findFirst({ where: { organizationId, id } });
   if (!account) throw notFound('Email account not found.');
   if (account.connectionStatus !== 'connected') {
     throw badRequest('Connect this account before sending a test.');
   }
-  const user = await prisma.user.findFirst({ where: { id: userId }, select: { email: true } });
-  if (!user?.email) throw badRequest('Your user has no email address for the test.');
+  const to = toAddress.trim();
+  if (!to)
+    throw badRequest('Enter an email address for the test.', { to: 'Enter an email address.' });
   const result = await deliverMessage(organizationId, account.id, {
     fromName: account.senderName,
     fromAddress: account.connectedAddress ?? '',
-    to: user.email,
+    to,
     subject: 'BrainPulses test email',
-    html: '<p>This is a test from BrainPulses. If you can read it, this mailbox can send registration emails.</p>',
-    text: 'This is a test from BrainPulses. If you can read it, this mailbox can send registration emails.',
+    html: `<p>This is a test from BrainPulses to <strong>${to.replaceAll('<', '&lt;')}</strong>. If you can read it, this mailbox can send registration emails.</p>`,
+    text: `This is a test from BrainPulses to ${to}. If you can read it, this mailbox can send registration emails.`,
     images: [],
   });
   await prisma.emailAccount.update({

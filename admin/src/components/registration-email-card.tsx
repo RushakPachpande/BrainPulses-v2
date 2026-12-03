@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { EmailBodyEditor } from '@/components/email-body-editor';
@@ -15,6 +15,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
+import { useAuth } from '@/contexts/auth-context';
 import { ApiError } from '@/lib/api-client';
 import { adminQueryKeys } from '@/lib/query-keys';
 import { useOrgId } from '@/hooks/use-org-id';
@@ -43,10 +44,15 @@ export function RegistrationEmailCard({
     emailAccountId?: string | null;
   }) => void;
 }) {
+  const auth = useAuth();
   const orgId = useOrgId();
+  const testToId = useId();
   const [preview, setPreview] = useState<string | null>(null);
   const previewRef = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
+  const [testTo, setTestTo] = useState(() =>
+    auth.status === 'authenticated' ? auth.user.email : '',
+  );
   const accounts = useQuery({
     queryKey: adminQueryKeys.emailAccounts(orgId),
     queryFn: ({ signal }) => listEmailAccounts(signal),
@@ -78,10 +84,15 @@ export function RegistrationEmailCard({
       toast.error('Save the form before sending a test.');
       return;
     }
+    const to = testTo.trim();
+    if (!to) {
+      toast.error('Enter an email address for the test.');
+      return;
+    }
     setBusy(true);
     try {
-      await sendContestEmailTest(formId, { subject, body, accountId });
-      toast.success('Test email sent to you.');
+      await sendContestEmailTest(formId, { subject, body, accountId, to });
+      toast.success(`Test email sent to ${to}.`);
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : 'Could not send the test.');
     } finally {
@@ -141,12 +152,28 @@ export function RegistrationEmailCard({
           <FieldLabel>Body</FieldLabel>
           <EmailBodyEditor value={body} onChange={(html) => onChange({ emailBody: html })} />
         </Field>
+        <Field>
+          <FieldLabel htmlFor={testToId}>Send test to</FieldLabel>
+          <Input
+            id={testToId}
+            type="email"
+            autoComplete="email"
+            value={testTo}
+            onChange={(event) => setTestTo(event.target.value)}
+            placeholder="name@example.com"
+          />
+        </Field>
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="outline" disabled={busy} onClick={() => void onPreview()}>
             Preview
           </Button>
-          <Button type="button" variant="outline" disabled={busy} onClick={() => void onTest()}>
-            Send test to me
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy || !testTo.trim()}
+            onClick={() => void onTest()}
+          >
+            Send test
           </Button>
         </div>
         {preview ? (

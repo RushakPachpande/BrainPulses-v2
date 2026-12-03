@@ -14,7 +14,12 @@ import {
   verifyActingUserPassword,
 } from '../../lib/verify-acting-password.js';
 import * as accounts from './accounts.js';
-import { accountBodySchema, accountUpdateSchema, idParamSchema } from './schema.js';
+import {
+  accountBodySchema,
+  accountTestSchema,
+  accountUpdateSchema,
+  idParamSchema,
+} from './schema.js';
 
 export const emailAccountsRouter = Router();
 
@@ -120,14 +125,14 @@ emailAccountsRouter.post(
 emailAccountsRouter.post(
   '/:id/test',
   requireOrgAccess('full'),
-  validate({ params: idParamSchema }),
+  validate({ params: idParamSchema, body: accountTestSchema }),
   async (req, res, next) => {
     try {
       const actor = userActor(req);
       const data = await accounts.sendTest(
         actor.organizationId,
-        actor.userId,
         req.params.id as string,
+        req.body.to as string,
       );
       res.json({ data });
     } catch (err) {

@@ -81,16 +81,16 @@ body:before {
 /* Authenticated pages: BrainPulses-background art (login keeps its own screen). */
 body.portal-in {
   background: #f1ecfa;
-  --bp-full: url('/bg/bp-bg-full.webp');
+  /* --bp-full: url('/bg/bp-bg-full.webp');
   --bp-top: url('/bg/bp-bg-top.webp');
-  --bp-bot: url('/bg/bp-bg-bot.webp');
+  --bp-bot: url('/bg/bp-bg-bot.webp'); */
   --bp-soft: linear-gradient(180deg, #eee8fb 0%, #f4f0fc 35%, #f1ebfb 65%, #e9e2f8 100%);
 }
 body.portal-in.dk2 {
   background: #120a2a;
-  --bp-full: url('/bg/bp-bg-full-dk.webp');
+  /* --bp-full: url('/bg/bp-bg-full-dk.webp');
   --bp-top: url('/bg/bp-bg-top-dk.webp');
-  --bp-bot: url('/bg/bp-bg-bot-dk.webp');
+  --bp-bot: url('/bg/bp-bg-bot-dk.webp'); */
   --bp-soft: linear-gradient(180deg, #1b1038 0%, #150c2f 40%, #170d31 70%, #1f1340 100%);
 }
 body.portal-in:before {

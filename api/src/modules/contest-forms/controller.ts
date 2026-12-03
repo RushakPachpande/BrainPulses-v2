@@ -231,12 +231,12 @@ export async function emailPreview(req: Request, res: Response, next: NextFuncti
 export async function emailTest(req: Request, res: Response, next: NextFunction) {
   try {
     const actor = userActor(req);
-    const data = await mail.sendRegistrationTest(
-      actor.organizationId,
-      actor.userId,
-      req.params.id as string,
-      { subject: req.body.subject, body: req.body.body, accountId: req.body.accountId ?? null },
-    );
+    const data = await mail.sendRegistrationTest(actor.organizationId, req.params.id as string, {
+      subject: req.body.subject,
+      body: req.body.body,
+      accountId: req.body.accountId ?? null,
+      to: req.body.to as string,
+    });
     res.json({ data });
   } catch (err) {
     next(err);
