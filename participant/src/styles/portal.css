@@ -81,16 +81,16 @@ body:before {
 /* Authenticated pages: BrainPulses-background art (login keeps its own screen). */
 body.portal-in {
   background: #f1ecfa;
-  /* --bp-full: url('/bg/bp-bg-full.webp');
+  --bp-full: url('/bg/bp-bg-full.webp');
   --bp-top: url('/bg/bp-bg-top.webp');
-  --bp-bot: url('/bg/bp-bg-bot.webp'); */
+  --bp-bot: url('/bg/bp-bg-bot.webp');
   --bp-soft: linear-gradient(180deg, #eee8fb 0%, #f4f0fc 35%, #f1ebfb 65%, #e9e2f8 100%);
 }
 body.portal-in.dk2 {
   background: #120a2a;
-  /* --bp-full: url('/bg/bp-bg-full-dk.webp');
+  --bp-full: url('/bg/bp-bg-full-dk.webp');
   --bp-top: url('/bg/bp-bg-top-dk.webp');
-  --bp-bot: url('/bg/bp-bg-bot-dk.webp'); */
+  --bp-bot: url('/bg/bp-bg-bot-dk.webp');
   --bp-soft: linear-gradient(180deg, #1b1038 0%, #150c2f 40%, #170d31 70%, #1f1340 100%);
 }
 body.portal-in:before {
@@ -2479,4 +2479,269 @@ body.dk2 .qbar {
 .filter-multi-clear:disabled {
   cursor: not-allowed;
   opacity: 0.5;
+}
+
+/* =====================================================================
+   Participant portal refresh (Dec 2026)
+   UI only. Applies to every participant page, incl. the registration page.
+   ===================================================================== */
+
+/* 1. Top bars sit on the page background (no white strip).
+      They turn lightly frosted only after the page scrolls. */
+.topbar,
+.hdr,
+.qbar,
+body.dk2 .qbar {
+  background: transparent;
+  border-bottom: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+@supports (animation-timeline: scroll()) {
+  .topbar,
+  .hdr,
+  .qbar {
+    animation: bp-bar-frost linear both;
+    animation-timeline: scroll(root);
+    animation-range: 0 48px;
+  }
+}
+@keyframes bp-bar-frost {
+  from {
+    background: transparent;
+    backdrop-filter: blur(0);
+  }
+  to {
+    background: color-mix(in srgb, var(--paper, #f6f2fd) 75%, transparent);
+    backdrop-filter: blur(12px);
+  }
+}
+
+/* 2. Background strength: softer in light mode, stronger in dark mode */
+.bp-bg {
+  opacity: 0.5;
+}
+body.dk2 .bp-bg {
+  opacity: 0.75;
+}
+
+/* 3. Smaller quiz / assessment cards on the home pages */
+.grid {
+  grid-template-columns: repeat(auto-fill, minmax(280px, 340px));
+  justify-content: start;
+}
+
+/* 4. Question page
+      - passage + question form a centred pair
+      - the question card keeps one fixed width per screen size
+      - the overview panel has a fixed place on the right
+      - everything stays side by side from 768px up; only phones stack */
+@media (min-width: 768px) {
+  .exam-layout {
+    --card-w: 600px;
+    --pass-w: 400px;
+    --ov-w: 300px;
+    --gap: 24px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    column-gap: var(--gap);
+    max-width: 1680px;
+    margin: 6px auto 0;
+    align-items: start;
+  }
+  .exam-layout.has-overview {
+    grid-template-columns: minmax(0, 1fr) var(--ov-w);
+  }
+  .exam-main {
+    display: flex;
+    justify-content: center;
+    min-width: 0;
+  }
+  .exam-main .qrow,
+  .exam-main .qwrap {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    gap: var(--gap);
+    width: auto;
+    min-width: 0;
+    max-width: 100%;
+    flex: 0 1 auto;
+    margin: 0;
+    padding: 0;
+  }
+  .exam-main .qcard {
+    flex: 0 0 var(--card-w);
+    width: var(--card-w);
+    transition: transform 0.25s ease;
+  }
+  .exam-main .qpassage {
+    flex: 0 1 var(--pass-w);
+    min-width: 200px;
+    width: var(--pass-w);
+    position: sticky;
+    top: var(--exam-sticky-top, 76px);
+    max-height: calc(100dvh - var(--exam-sticky-top, 76px) - 16px);
+    overflow-y: auto;
+  }
+  .exam-layout .qov {
+    width: var(--ov-w);
+    position: sticky;
+    top: var(--exam-sticky-top, 76px);
+  }
+}
+/* Large screens */
+@media (min-width: 1600px) {
+  .exam-layout {
+    --card-w: 660px;
+    --pass-w: 460px;
+    --ov-w: 320px;
+  }
+}
+/* Smaller laptops and tablets in landscape */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .exam-layout {
+    --card-w: 420px;
+    --pass-w: 280px;
+    --ov-w: 200px;
+    --gap: 16px;
+  }
+  .exam-layout .qov {
+    padding: 18px 14px 14px;
+  }
+  .exam-layout .qov-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .exam-layout .qov-cell {
+    width: auto;
+    max-width: none;
+    min-height: 40px;
+  }
+  .exam-main .qcard {
+    padding: 20px 22px 18px;
+  }
+}
+/* Tablets in portrait: overview becomes a slim strip of numbers */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .exam-layout {
+    --card-w: 400px;
+    --pass-w: 230px;
+    --ov-w: 84px;
+    --gap: 14px;
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+  .exam-layout .qov {
+    padding: 14px 10px;
+    gap: 10px;
+    align-items: center;
+  }
+  .exam-layout .qov-title,
+  .exam-layout .qov-legend,
+  .exam-layout .qov-stats,
+  .exam-layout .qov-note {
+    display: none;
+  }
+  .exam-layout .qov-grid {
+    grid-template-columns: 44px;
+    justify-content: center;
+    max-height: calc(100dvh - 260px);
+    overflow-y: auto;
+  }
+  .exam-layout .qov-submit {
+    font-size: 12px;
+    padding: 10px 6px;
+    white-space: normal;
+    line-height: 1.2;
+  }
+  .exam-main .qcard {
+    padding: 18px 18px 16px;
+  }
+  .exam-main .qpassage {
+    padding: 18px 14px 18px 22px;
+  }
+}
+/* Phones: passage on top in its own scroll box, then question, then overview */
+@media (max-width: 767px) {
+  .qpassage {
+    position: relative;
+    top: auto;
+    max-height: 320px;
+    overflow-y: auto;
+  }
+}
+
+/* 5. Typography: same fonts (Sora + Manrope), calmer question text,
+      smaller passage, nothing smaller than 13px that students must read */
+.meta small,
+.rp-meta dt,
+.facts small,
+.lbf,
+.qov-note,
+.account-id small,
+.app-footer,
+.rp-tile span,
+.st,
+.rp-chip,
+.rp-name small {
+  font-size: 13px;
+}
+.meta {
+  font-size: 14px;
+}
+.tmr .tl small {
+  font-size: 12.5px;
+}
+.qt {
+  font: 700 26px/1.28 Sora;
+}
+.qpassage-body {
+  font-size: 16.5px;
+  line-height: 1.7;
+}
+.qov-legend {
+  gap: 6px 10px;
+  flex-wrap: nowrap;
+  font-size: 12.5px;
+}
+
+/* 6. Dark mode: cards stand out, a little more colour, dimmer locked rounds */
+body.dk2 {
+  --card: #2a2358;
+  --line: #4a3f8a;
+}
+body.dk2 #root::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(600px 420px at 8% 4%, rgba(124, 92, 255, 0.22), transparent 70%),
+    radial-gradient(560px 420px at 96% 96%, rgba(214, 92, 190, 0.16), transparent 70%);
+}
+body.dk2 .card,
+body.dk2 .qcard,
+body.dk2 .qpassage,
+body.dk2 .qov,
+body.dk2 .rp-card,
+body.dk2 .dcard {
+  background: linear-gradient(180deg, #2e2660 0%, #261f52 100%);
+  box-shadow:
+    0 0 0 1.5px rgba(164, 139, 255, 0.5),
+    0 24px 50px -18px rgba(0, 0, 0, 0.9),
+    0 0 40px -10px rgba(124, 92, 255, 0.25);
+}
+body.dk2 .qpassage-title,
+body.dk2 .qh b,
+body.dk2 .rp-name small {
+  color: #b9a6ff;
+}
+body.dk2 .qov-cell.current {
+  box-shadow: inset 0 0 0 2px #a48bff;
+  color: #fff;
+}
+body.dk2 .rp-step.is-locked .rp-art {
+  filter: grayscale(1) brightness(0.45) contrast(0.9);
 }

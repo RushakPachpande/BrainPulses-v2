@@ -49,11 +49,17 @@ async function main() {
   const sweepTimer = setInterval(sweep, 15 * 60 * 1000);
   sweepTimer.unref();
 
+  const drainMail = () => {
+    void requeuePending().catch((err: unknown) => {
+      const message = err instanceof Error ? err.message : String(err);
+      console.warn('[worker] mail requeue', message);
+    });
+  };
+  drainMail();
+  const mailTimer = setInterval(drainMail, 60_000);
+  mailTimer.unref();
+
   console.log(`[worker] listening queue=${QUEUE_NAME} concurrency=${env.QUEUE_CONCURRENCY}`);
-  void requeuePending().catch((err: unknown) => {
-    const message = err instanceof Error ? err.message : String(err);
-    console.warn('[worker] mail requeue', message);
-  });
 
   let shuttingDown = false;
   const shutdown = async (signal: string) => {
@@ -65,6 +71,7 @@ async function main() {
     console.log(`[worker] ${signal} received, draining`);
     const forceExit = setTimeout(() => process.exit(0), shutdownDrainMs(env.NODE_ENV, 'worker'));
     clearInterval(sweepTimer);
+    clearInterval(mailTimer);
     try {
       await worker.close();
       await closeJobQueue();
