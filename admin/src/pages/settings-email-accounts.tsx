@@ -77,9 +77,7 @@ type Draft = {
   clientSecret: string;
   tenantId: string;
   zohoDataCenter: ZohoDataCenter;
-  senderName: string;
   isDefault: boolean;
-  secretExpiresOn: string;
 };
 
 const emptyDraft = (): Draft => ({
@@ -89,9 +87,7 @@ const emptyDraft = (): Draft => ({
   clientSecret: '',
   tenantId: '',
   zohoDataCenter: 'com',
-  senderName: '',
   isDefault: false,
-  secretExpiresOn: '',
 });
 
 function statusTone(account: EmailAccount) {
@@ -162,9 +158,7 @@ export function EmailAccountsPage() {
       clientSecret: '',
       tenantId: account.tenantId ?? '',
       zohoDataCenter: account.zohoDataCenter ?? 'com',
-      senderName: account.senderName,
       isDefault: account.isDefault,
-      secretExpiresOn: account.secretExpiresOn ?? '',
     });
     setOpen(true);
   }
@@ -181,9 +175,7 @@ export function EmailAccountsPage() {
         ...(draft.clientSecret.trim() ? { clientSecret: draft.clientSecret.trim() } : {}),
         tenantId: draft.provider === 'microsoft' ? draft.tenantId : null,
         zohoDataCenter: draft.provider === 'zoho' ? draft.zohoDataCenter : null,
-        senderName: draft.senderName,
         isDefault: draft.isDefault,
-        secretExpiresOn: draft.secretExpiresOn || null,
       };
       const saved = editing
         ? await updateEmailAccount(editing.id, body)
@@ -338,11 +330,6 @@ export function EmailAccountsPage() {
                   {account.lastTestError ? (
                     <p className="mt-1 text-sm text-destructive" role="alert">
                       {account.lastTestError}
-                    </p>
-                  ) : null}
-                  {account.secretExpiresOn ? (
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      Client secret expires {account.secretExpiresOn}
                     </p>
                   ) : null}
                 </div>
@@ -500,53 +487,29 @@ export function EmailAccountsPage() {
                 </Select>
               </Field>
             ) : null}
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field>
-                <FieldLabel htmlFor={`${formId}-client`}>Client ID</FieldLabel>
-                <Input
-                  id={`${formId}-client`}
-                  value={draft.clientId}
-                  onChange={(event) =>
-                    setDraft((current) => ({ ...current, clientId: event.target.value }))
-                  }
-                  required
-                />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor={`${formId}-secret`}>Client secret</FieldLabel>
-                <Input
-                  id={`${formId}-secret`}
-                  type="password"
-                  autoComplete="new-password"
-                  value={draft.clientSecret}
-                  placeholder={editing ? 'Saved. Enter a new secret to replace it.' : ''}
-                  onChange={(event) =>
-                    setDraft((current) => ({ ...current, clientSecret: event.target.value }))
-                  }
-                  required={!editing}
-                />
-              </Field>
-            </div>
             <Field>
-              <FieldLabel htmlFor={`${formId}-expires`}>Secret expires on</FieldLabel>
+              <FieldLabel htmlFor={`${formId}-client`}>Client ID</FieldLabel>
               <Input
-                id={`${formId}-expires`}
-                type="date"
-                value={draft.secretExpiresOn}
+                id={`${formId}-client`}
+                value={draft.clientId}
                 onChange={(event) =>
-                  setDraft((current) => ({ ...current, secretExpiresOn: event.target.value }))
+                  setDraft((current) => ({ ...current, clientId: event.target.value }))
                 }
+                required
               />
             </Field>
             <Field>
-              <FieldLabel htmlFor={`${formId}-sender`}>Sender name</FieldLabel>
+              <FieldLabel htmlFor={`${formId}-secret`}>Client secret</FieldLabel>
               <Input
-                id={`${formId}-sender`}
-                value={draft.senderName}
+                id={`${formId}-secret`}
+                type="password"
+                autoComplete="new-password"
+                value={draft.clientSecret}
+                placeholder={editing ? 'Saved. Enter a new secret to replace it.' : ''}
                 onChange={(event) =>
-                  setDraft((current) => ({ ...current, senderName: event.target.value }))
+                  setDraft((current) => ({ ...current, clientSecret: event.target.value }))
                 }
-                required
+                required={!editing}
               />
             </Field>
             <label className="flex items-center justify-between gap-3 text-sm">

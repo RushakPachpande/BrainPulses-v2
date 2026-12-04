@@ -18,7 +18,6 @@ export type EmailAccount = {
   isDefault: boolean;
   enabled: boolean;
   connectionStatus: EmailConnectionStatus;
-  secretExpiresOn: string | null;
   lastTestAt: string | null;
   lastTestError: string | null;
   usedByForms: number;
@@ -31,10 +30,8 @@ export type EmailAccountInput = {
   clientSecret?: string;
   tenantId?: string | null;
   zohoDataCenter?: ZohoDataCenter | null;
-  senderName?: string;
   isDefault?: boolean;
   enabled?: boolean;
-  secretExpiresOn?: string | null;
 };
 
 export function listEmailAccounts(signal?: AbortSignal) {

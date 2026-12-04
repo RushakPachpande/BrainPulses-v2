@@ -124,10 +124,15 @@ describe('bank question delete', () => {
       },
     });
 
-    const single = await request(app, 'DELETE', `/api/banks/${bankId}/questions/${unused.question.id}`, {
-      headers: { authorization: `Bearer ${token}` },
-      body: { password: 'Password123!' },
-    });
+    const single = await request(
+      app,
+      'DELETE',
+      `/api/banks/${bankId}/questions/${unused.question.id}`,
+      {
+        headers: { authorization: `Bearer ${token}` },
+        body: { password: 'Password123!' },
+      },
+    );
     assert.equal(single.status, 204);
     assert.equal(await prisma.question.count({ where: { id: unused.question.id } }), 0);
 

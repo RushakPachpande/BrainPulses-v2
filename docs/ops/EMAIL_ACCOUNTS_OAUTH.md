@@ -21,13 +21,13 @@ http://localhost:3002/api/settings/email-accounts/oauth/callback
 
 Common mismatches that cause this error:
 
-| Mistake | Fix |
-|---|---|
-| No Redirect URI on the app at all | Add the Web redirect URI below |
-| URI registered on **admin** (`5173`) instead of the **API** (`3002`) | Use the API host from `API_PUBLIC_URL` |
-| `https://localhost:...` while the API is `http://` | Match the scheme BrainPulses uses |
-| Trailing slash or wrong path | Copy the URI below character-for-character |
-| Only a mobile/SPA redirect, not a **Web** platform redirect | Add under **Web** → Redirect URIs |
+| Mistake                                                              | Fix                                        |
+| -------------------------------------------------------------------- | ------------------------------------------ |
+| No Redirect URI on the app at all                                    | Add the Web redirect URI below             |
+| URI registered on **admin** (`5173`) instead of the **API** (`3002`) | Use the API host from `API_PUBLIC_URL`     |
+| `https://localhost:...` while the API is `http://`                   | Match the scheme BrainPulses uses          |
+| Trailing slash or wrong path                                         | Copy the URI below character-for-character |
+| Only a mobile/SPA redirect, not a **Web** platform redirect          | Add under **Web** → Redirect URIs          |
 
 Azure can take a minute to propagate a new redirect URI. Save the app registration, wait briefly, then click Connect again.
 
@@ -35,14 +35,15 @@ Azure can take a minute to propagate a new redirect URI. Save the app registrati
 
 In **Settings → Email accounts → Add account** you enter:
 
-| Field | Microsoft 365 | Gmail | Zoho |
-|---|---|---|---|
-| Account name | Admin-only label | Same | Same |
-| Client ID | Application (client) ID | OAuth client ID | Client ID |
-| Client secret | Client secret **value** | Client secret | Client secret |
-| Tenant ID | Directory (tenant) ID | — | — |
-| Data center | — | — | `.com` / `.in` / `.eu` / … |
-| Sender name | Display name on From | Same | Same |
+| Field         | Microsoft 365           | Gmail           | Zoho                       |
+| ------------- | ----------------------- | --------------- | -------------------------- |
+| Account name  | Admin-only label        | Same            | Same                       |
+| Client ID     | Application (client) ID | OAuth client ID | Client ID                  |
+| Client secret | Client secret **value** | Client secret   | Client secret              |
+| Tenant ID     | Directory (tenant) ID   | —               | —                          |
+| Data center   | —                       | —               | `.com` / `.in` / `.eu` / … |
+
+The From display name comes from the connected mailbox at the provider. BrainPulses does not ask for a separate sender name.
 
 After Save, click **Connect** (or use Save and connect). You sign in at the provider; BrainPulses stores the refresh token and reads the mailbox address. **Send test** works only after Connected.
 
@@ -52,20 +53,20 @@ Redirect URI (all providers — must match your API public URL):
 {API_PUBLIC_URL}/api/settings/email-accounts/oauth/callback
 ```
 
-| Environment | Typical value |
-|---|---|
-| Local / this machine | `http://localhost:3002/api/settings/email-accounts/oauth/callback` |
-| Production | `https://api.your-domain.example/api/settings/email-accounts/oauth/callback` |
+| Environment          | Typical value                                                                |
+| -------------------- | ---------------------------------------------------------------------------- |
+| Local / this machine | `http://localhost:3002/api/settings/email-accounts/oauth/callback`           |
+| Production           | `https://api.your-domain.example/api/settings/email-accounts/oauth/callback` |
 
 `API_PUBLIC_URL` defaults to `http://localhost:3002` when unset. After Connect, the browser returns to `{ADMIN_APP_URL}/settings/email-accounts` (default `http://localhost:5173`).
 
 Scopes BrainPulses requests:
 
-| Provider | Scopes |
-|---|---|
-| Microsoft | `offline_access` `Mail.Send` `User.Read` |
-| Google | `https://www.googleapis.com/auth/gmail.send` `email` |
-| Zoho | `ZohoMail.messages.CREATE` `ZohoMail.accounts.READ` |
+| Provider  | Scopes                                               |
+| --------- | ---------------------------------------------------- |
+| Microsoft | `offline_access` `Mail.Send` `User.Read`             |
+| Google    | `https://www.googleapis.com/auth/gmail.send` `email` |
+| Zoho      | `ZohoMail.messages.CREATE` `ZohoMail.accounts.READ`  |
 
 ## Local / dev checklist before Connect
 
@@ -116,7 +117,6 @@ On the app’s **Overview** page:
 
 1. **Certificates & secrets** → **New client secret**.
 2. Add a description and expiry. Copy the **Value** immediately (not the Secret ID). That Value is BrainPulses **Client secret**.
-3. Optionally record the expiry in BrainPulses **Secret expires on** (reminder only; it does not auto-rotate).
 
 ### 4. API permissions
 
@@ -132,7 +132,7 @@ On the app’s **Overview** page:
 ### 6. Connect in BrainPulses
 
 1. Settings → Email accounts → Add account → **Microsoft 365**.
-2. Paste Tenant ID, Client ID, Client secret, Sender name.
+2. Paste Tenant ID, Client ID, and Client secret.
 3. Save and connect → sign in as the mailbox user → consent.
 4. Status should become **Connected** with the mailbox address.
 5. Send test (with `EMAIL_TRANSPORT=live` if you want a real message).
@@ -173,7 +173,7 @@ On the app’s **Overview** page:
 
 ### 5. Connect in BrainPulses
 
-1. Add account → **Gmail** → Client ID, Client secret, Sender name.
+1. Add account → **Gmail** → Client ID and Client secret.
 2. Connect → sign in with a test user that owns the Gmail (or Google Workspace) mailbox.
 3. Accept consent (BrainPulses forces consent so a refresh token is issued).
 4. Send test with `EMAIL_TRANSPORT=live`.
@@ -186,15 +186,15 @@ On the app’s **Overview** page:
 
 Use the same region as the mailbox (BrainPulses field **Data center**):
 
-| Region | Accounts host (approx.) | Choose in BrainPulses |
-|---|---|---|
-| Global / US | accounts.zoho.com | `com` |
-| India | accounts.zoho.in | `in` |
-| Europe | accounts.zoho.eu | `eu` |
-| Australia | accounts.zoho.com.au | `com_au` |
-| Japan | accounts.zoho.jp | `jp` |
-| Canada | accounts.zohocloud.ca | `ca` |
-| Saudi Arabia | accounts.zoho.sa | `sa` |
+| Region       | Accounts host (approx.) | Choose in BrainPulses |
+| ------------ | ----------------------- | --------------------- |
+| Global / US  | accounts.zoho.com       | `com`                 |
+| India        | accounts.zoho.in        | `in`                  |
+| Europe       | accounts.zoho.eu        | `eu`                  |
+| Australia    | accounts.zoho.com.au    | `com_au`              |
+| Japan        | accounts.zoho.jp        | `jp`                  |
+| Canada       | accounts.zohocloud.ca   | `ca`                  |
+| Saudi Arabia | accounts.zoho.sa        | `sa`                  |
 
 Wrong data center → authorize or token exchange fails.
 
@@ -217,7 +217,7 @@ When Zoho asks for scopes (or when you Connect), BrainPulses requests:
 
 ### 4. Connect in BrainPulses
 
-1. Add account → **Zoho** → Data center, Client ID, Client secret, Sender name.
+1. Add account → **Zoho** → Data center, Client ID, and Client secret.
 2. Connect → sign in on the matching Zoho accounts host → allow access.
 3. BrainPulses stores the Zoho mailbox account id from the connect response.
 4. Send test with `EMAIL_TRANSPORT=live`.
@@ -249,14 +249,14 @@ If Connect fails after consent, check the admin URL query (`?email=error&reason=
 
 ## Troubleshooting
 
-| Symptom | Likely cause |
-|---|---|
-| `AADSTS500113` / no reply address | Redirect URI missing or not exact (see top of this doc) |
-| `AADSTS65001` / consent required | Grant admin consent for Mail.Send |
-| Connected but Send test fails | `EMAIL_TRANSPORT` still `log`; or mailbox unlicensed; or Needs reconnect |
-| Google: only test users / 7-day reconnect | App still in Testing; add test users or publish/verify |
-| Zoho authorize/token errors | Wrong data center vs mailbox region |
-| Needs reconnect | Refresh token revoked; click Connect again (client secret may also have expired) |
+| Symptom                                   | Likely cause                                                                     |
+| ----------------------------------------- | -------------------------------------------------------------------------------- |
+| `AADSTS500113` / no reply address         | Redirect URI missing or not exact (see top of this doc)                          |
+| `AADSTS65001` / consent required          | Grant admin consent for Mail.Send                                                |
+| Connected but Send test fails             | `EMAIL_TRANSPORT` still `log`; or mailbox unlicensed; or Needs reconnect         |
+| Google: only test users / 7-day reconnect | App still in Testing; add test users or publish/verify                           |
+| Zoho authorize/token errors               | Wrong data center vs mailbox region                                              |
+| Needs reconnect                           | Refresh token revoked; click Connect again (client secret may also have expired) |
 
 ## Related code
 

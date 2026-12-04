@@ -1115,10 +1115,13 @@ export async function deleteBankQuestions(
     invalidateAdmin(['banks']);
     return { deleted: ids.length };
   }
-  const data = await apiPostData<{ deleted: number }>(`/api/banks/${bankId}/questions/bulk-delete`, {
-    ids,
-    password,
-  });
+  const data = await apiPostData<{ deleted: number }>(
+    `/api/banks/${bankId}/questions/bulk-delete`,
+    {
+      ids,
+      password,
+    },
+  );
   invalidateAdmin(['banks']);
   return data;
 }

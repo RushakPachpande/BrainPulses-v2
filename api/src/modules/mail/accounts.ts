@@ -30,20 +30,17 @@ export type AccountInput = {
   clientSecret?: string;
   tenantId?: string | null;
   zohoDataCenter?: ZohoDataCenter | null;
-  senderName: string;
+  senderName?: string;
   isDefault?: boolean;
   enabled?: boolean;
-  secretExpiresOn?: string | null;
 };
 
 function clean(input: AccountInput) {
   const name = input.name.trim();
   const clientId = input.clientId.trim();
-  const senderName = input.senderName.trim();
+  const senderName = (input.senderName?.trim() || name).slice(0, 120);
   if (!name) throw badRequest('Enter an account name.', { name: 'Enter an account name.' });
   if (!clientId) throw badRequest('Enter the client ID.', { clientId: 'Enter the client ID.' });
-  if (!senderName)
-    throw badRequest('Enter the sender name.', { senderName: 'Enter the sender name.' });
   if (input.provider === 'microsoft' && !input.tenantId?.trim()) {
     throw badRequest('Enter the Microsoft tenant ID.', { tenantId: 'Enter the tenant ID.' });
   }
@@ -67,7 +64,6 @@ function toPublic(row: EmailAccount & { _count?: { forms: number } }) {
     isDefault: row.isDefault,
     enabled: row.enabled,
     connectionStatus: row.connectionStatus,
-    secretExpiresOn: row.secretExpiresOn?.toISOString().slice(0, 10) ?? null,
     lastTestAt: row.lastTestAt?.toISOString() ?? null,
     lastTestError: row.lastTestError,
     usedByForms: row._count?.forms ?? 0,
@@ -107,7 +103,6 @@ export async function createAccount(organizationId: string, userId: string, inpu
       senderName: cleaned.senderName,
       isDefault: input.isDefault === true,
       enabled: input.enabled !== false,
-      secretExpiresOn: input.secretExpiresOn ? new Date(input.secretExpiresOn) : null,
     },
     include: { _count: { select: { forms: true } } },
   });
@@ -144,10 +139,6 @@ export async function updateAccount(
     senderName: input.senderName ?? existing.senderName,
     isDefault: input.isDefault ?? existing.isDefault,
     enabled: input.enabled ?? existing.enabled,
-    secretExpiresOn:
-      input.secretExpiresOn === undefined
-        ? (existing.secretExpiresOn?.toISOString().slice(0, 10) ?? null)
-        : input.secretExpiresOn,
   };
   const cleaned = clean(merged);
   const credentialsChanged =
@@ -170,7 +161,6 @@ export async function updateAccount(
       senderName: cleaned.senderName,
       isDefault: merged.isDefault === true,
       enabled: merged.enabled !== false,
-      secretExpiresOn: merged.secretExpiresOn ? new Date(merged.secretExpiresOn) : null,
       ...(credentialsChanged
         ? {
             connectionStatus: 'not_connected' as const,
