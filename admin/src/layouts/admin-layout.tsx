@@ -59,7 +59,16 @@ type NavGroupItem = NavLinkItem & { children?: NavChildItem[] };
 
 const nav: NavGroupItem[] = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboardIcon, end: true },
-  { to: '/participants', label: 'Registration Forms', icon: UsersIcon, end: true },
+  {
+    to: '/participants',
+    label: 'Registration Forms',
+    icon: UsersIcon,
+    end: false,
+    children: [
+      { to: '/participants', label: 'All Forms', end: true },
+      { to: '/participants/forms/new', label: 'Create New Form', end: true },
+    ],
+  },
   { to: '/sponsors', label: 'Sponsors', icon: HandshakeIcon, end: true },
   { to: '/contests', label: 'Contests', icon: TrophyIcon, end: true },
   {
@@ -69,6 +78,7 @@ const nav: NavGroupItem[] = [
     end: false,
     children: [
       { to: '/quizzes', label: 'All Quizzes', end: true },
+      { to: '/quizzes/new', label: 'Create Quiz', end: true },
       { to: '/quizzes/registrations', label: 'Registrations', end: true },
       { to: '/quizzes/reports', label: 'Reports & Results', end: true },
     ],
@@ -80,6 +90,7 @@ const nav: NavGroupItem[] = [
     end: false,
     children: [
       { to: '/assessments', label: 'All Assessments', end: true },
+      { to: '/assessments/new', label: 'Create Assessment', end: true },
       { to: '/assessments/registrations', label: 'Registrations', end: true },
       { to: '/assessments/reports', label: 'Reports & Results', end: true },
     ],
@@ -98,6 +109,36 @@ const nav: NavGroupItem[] = [
   },
 ];
 
+/** Prefer the longest matching sibling so `/quizzes/new` does not light up “All Quizzes”. */
+function isNavChildActive(
+  pathname: string,
+  child: NavChildItem,
+  parentTo: string,
+  siblings: NavChildItem[],
+): boolean {
+  if (pathname === child.to) return true;
+
+  const underChild = pathname.startsWith(`${child.to}/`);
+  const underParent = pathname.startsWith(`${parentTo}/`);
+  if (child.to === parentTo) {
+    // Group index (“All …”): exact, or any nested path not claimed by a sibling.
+    if (!underParent) return false;
+    return !siblings.some(
+      (sibling) =>
+        sibling.to !== child.to &&
+        (pathname === sibling.to || pathname.startsWith(`${sibling.to}/`)),
+    );
+  }
+
+  if (!underChild) return false;
+  return !siblings.some(
+    (sibling) =>
+      sibling.to !== child.to &&
+      sibling.to.length > child.to.length &&
+      (pathname === sibling.to || pathname.startsWith(`${sibling.to}/`)),
+  );
+}
+
 const crumbHrefs: Record<string, string> = {
   BrainPulses: '/dashboard',
   Assessment: '/assessments',
@@ -108,8 +149,12 @@ const crumbHrefs: Record<string, string> = {
 function NavItem({ item, pathname }: { item: NavGroupItem; pathname: string }) {
   const { to, label, icon: Icon, end, children } = item;
   const match = useMatch({ path: to, end });
-  const groupIsActive = Boolean(match) || Boolean(children?.some((child) => pathname === child.to));
+  const childActive = Boolean(
+    children?.some((child) => isNavChildActive(pathname, child, to, children)),
+  );
+  const groupIsActive = Boolean(match) || childActive;
   const [expanded, setExpanded] = useState(groupIsActive);
+  const submenuId = `${to.replace(/\W+/g, '-')}-submenu`;
 
   useEffect(() => {
     if (groupIsActive) setExpanded(true);
@@ -122,7 +167,7 @@ function NavItem({ item, pathname }: { item: NavGroupItem; pathname: string }) {
           asChild
           isActive={Boolean(match)}
           tooltip={label}
-          className="h-auto min-h-(--control-h) gap-3 px-3 group-data-[collapsible=icon]:min-h-8 group-data-[collapsible=icon]:px-2"
+          className="h-auto min-h-(--control-h) gap-3 px-3 font-medium group-data-[collapsible=icon]:min-h-8 group-data-[collapsible=icon]:px-2"
         >
           <NavLink to={to} end={end}>
             <Icon />
@@ -140,41 +185,52 @@ function NavItem({ item, pathname }: { item: NavGroupItem; pathname: string }) {
         isActive={groupIsActive}
         tooltip={label}
         aria-expanded={expanded}
-        aria-controls={`${to.replace(/\W+/g, '-')}-submenu`}
+        aria-controls={submenuId}
         aria-label={`${expanded ? 'Collapse' : 'Expand'} ${label} submenu`}
         onClick={() => setExpanded((value) => !value)}
-        className="h-auto min-h-(--control-h) gap-3 px-3 group-data-[collapsible=icon]:min-h-8 group-data-[collapsible=icon]:px-2"
+        className="h-auto min-h-(--control-h) gap-3 px-3 font-medium group-data-[collapsible=icon]:min-h-8 group-data-[collapsible=icon]:px-2"
       >
         <Icon />
         <span className="flex-1 text-left">{label}</span>
         <ChevronDownIcon
-          className={`ml-auto size-4 shrink-0 transition-transform duration-150 group-data-[collapsible=icon]:hidden ${expanded ? 'rotate-180' : ''}`}
+          aria-hidden
+          className={`ml-auto size-4 shrink-0 transition-transform duration-200 ease-out group-data-[collapsible=icon]:hidden ${expanded ? 'rotate-180' : ''}`}
         />
       </SidebarMenuButton>
-      {expanded ? (
-        <SidebarMenuSub
-          id={`${to.replace(/\W+/g, '-')}-submenu`}
-          className="mt-1 gap-1 border-sidebar-border/80 pl-3"
-        >
-          {children.map((child) => {
-            const active = pathname === child.to;
-            return (
-              <SidebarMenuSubItem key={child.to}>
-                <SidebarMenuSubButton
-                  asChild
-                  isActive={active}
-                  size="md"
-                  className="min-h-9 h-auto px-2.5 py-2 text-sm"
-                >
-                  <NavLink to={child.to} end={child.end} aria-current={active ? 'page' : undefined}>
-                    <span>{child.label}</span>
-                  </NavLink>
-                </SidebarMenuSubButton>
-              </SidebarMenuSubItem>
-            );
-          })}
-        </SidebarMenuSub>
-      ) : null}
+      <div
+        className={`grid transition-[grid-template-rows] duration-200 ease-out group-data-[collapsible=icon]:hidden ${expanded ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}
+        aria-hidden={!expanded}
+      >
+        <div className="min-h-0 overflow-hidden">
+          <SidebarMenuSub
+            id={submenuId}
+            className="mt-1 gap-0.5 border-sidebar-border/80 py-1 pl-3.5"
+          >
+            {children.map((child) => {
+              const active = isNavChildActive(pathname, child, to, children);
+              return (
+                <SidebarMenuSubItem key={child.to}>
+                  <SidebarMenuSubButton
+                    asChild
+                    isActive={active}
+                    size="md"
+                    className="h-auto min-h-9 px-2.5 py-2 text-[0.8125rem] font-normal text-sidebar-foreground/90"
+                  >
+                    <NavLink
+                      to={child.to}
+                      end={child.end}
+                      tabIndex={expanded ? undefined : -1}
+                      aria-current={active ? 'page' : undefined}
+                    >
+                      <span>{child.label}</span>
+                    </NavLink>
+                  </SidebarMenuSubButton>
+                </SidebarMenuSubItem>
+              );
+            })}
+          </SidebarMenuSub>
+        </div>
+      </div>
     </SidebarMenuItem>
   );
 }
