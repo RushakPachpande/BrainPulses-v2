@@ -14,5 +14,5 @@ Treat ESLint **errors and warnings** as blockers for the change that introduced 
 
 - Prefer a real fix over `eslint-disable`. Disable only when the rule is wrong for that line and say why in a short comment.
 - Preserve existing behavior, style, layout, and design while fixing lint. Do not restyle or refactor around the warning.
-- After UI or `admin/src` edits, run `npm run lint` (and typecheck when types moved) in `admin/`. Clear warnings you caused before finishing.
+- After edits, lint **only the files you touched** (see `scoped-lint-format`). Clear warnings you caused before finishing. Full-package `npm run lint` only when the user asks or config/shared types changed.
 - Fast Refresh: component files export only components. Put helpers, `cva` variants, and constants in a sibling module (e.g. `button-variants.ts`).

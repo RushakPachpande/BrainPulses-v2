@@ -17,4 +17,4 @@ Do not change, unless the task asks: routing, fixtures, page copy, loading and e
 - Inspect the component and its call sites before editing. Extend it; do not replace it.
 - If two readings would change behavior that was not requested, ask.
 - Report unrelated bugs; do not fix them in the same change.
-- After a code change, run `npm run typecheck`, `npm run lint`, and `npm run format:check` in `admin/` when the edit can affect them. Fix regressions you caused.
+- After a code change, lint/format **only the files you touched** (`scoped-lint-format`). Typecheck when types/exports moved. Full-package checks only when asked. Fix regressions you caused.

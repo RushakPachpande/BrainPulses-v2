@@ -311,6 +311,10 @@ describe('question-level report workbooks', () => {
       ['Grade 6 English', 'Mathematics', 'Grade 7 English', 'ImportKeys'],
     );
     assert.equal(workbook.getWorksheet('ImportKeys')?.state, 'veryHidden');
+    const keys = workbook.getWorksheet('ImportKeys')!;
+    assert.equal(cell(keys, 2, 'Attempt ID'), 'attempt-ada');
+    assert.equal(cell(keys, 2, 'Activity ID'), 'grade-6');
+    assert.equal(cell(keys, 2, 'Round ID'), 'english-6');
 
     const english = workbook.getWorksheet('Grade 6 English')!;
     assert.equal(english.views[0]?.state, 'frozen');
@@ -467,6 +471,9 @@ describe('question-level report workbooks', () => {
     assert.equal(cell(north, 2, 'Pass mark'), '40%');
     assert.equal(cell(north, 2, 'Time taken'), '00:10:00');
     assert.equal(cell(north, 2, 'Attempt ID'), 'attempt-ada');
+    const keys = workbook.getWorksheet('ImportKeys')!;
+    assert.equal(cell(keys, 2, 'Activity ID'), 'quiz-north');
+    assert.equal(cell(keys, 2, 'Round ID'), '');
     assert.equal(cell(north, 2, 'Q1 Question Text'), 'Beta');
     assert.equal(cell(north, 2, 'Q1 Student Answer'), 'B');
     assert.equal(cell(north, 2, 'Q1 Marks'), '0');
@@ -538,8 +545,19 @@ describe('question-level report workbooks', () => {
     const alpha = parsed.find((row) => row.questionVersionId === 'va');
     assert.equal(alpha?.awarded, 1);
     assert.equal(alpha?.q, 2);
+    assert.equal(alpha?.activityId, 'quiz-north');
+    assert.equal(alpha?.roundId, null);
     const beta = parsed.find((row) => row.questionVersionId === 'vb');
     assert.equal(beta?.awarded, 0);
+
+    const keys = workbook.getWorksheet('ImportKeys')!;
+    const activityCol = headersOf(keys).indexOf('Activity ID') + 1;
+    keys.getRow(2).getCell(activityCol).value = '';
+    await assert.rejects(
+      async () => parseMarksWorkbook(Buffer.from(await workbook.xlsx.writeBuffer())),
+      /missing Activity ID/,
+    );
+    keys.getRow(2).getCell(activityCol).value = 'quiz-north';
 
     sheet.getRow(2).getCell(textCol).value = 'Different question';
     await assert.rejects(

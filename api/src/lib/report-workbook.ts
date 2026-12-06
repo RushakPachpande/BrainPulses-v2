@@ -46,6 +46,10 @@ export type SummaryHeader = {
 
 export type ReportLine = {
   attemptId: string | null;
+  /** Quiz or assessment this row was exported from. */
+  activityId: string;
+  /** Assessment round. Blank for a quiz. */
+  roundId: string | null;
   summary: (string | number)[];
   /** Paper order: the questions this participant was given. */
   questionIds: string[];
@@ -320,7 +324,14 @@ export async function writeReportWorkbook(input: {
           questionMarks(question, answer, true, spec.negative, line.awarded.get(question.id)),
         );
         if (line.attemptId) {
-          keyRows.push([line.attemptId, index + 1, question.id, question.question]);
+          keyRows.push([
+            line.attemptId,
+            index + 1,
+            question.id,
+            question.question,
+            line.activityId,
+            line.roundId ?? '',
+          ]);
         }
       }
       sheet.addRow(cells);
@@ -328,7 +339,14 @@ export async function writeReportWorkbook(input: {
   }
 
   const keys = workbook.addWorksheet(IMPORT_KEYS_SHEET, { state: 'veryHidden' });
-  const keyHeader = keys.addRow(['Attempt ID', 'Q', 'Question Version ID', 'Question Text']);
+  const keyHeader = keys.addRow([
+    'Attempt ID',
+    'Q',
+    'Question Version ID',
+    'Question Text',
+    'Activity ID',
+    'Round ID',
+  ]);
   keyHeader.font = { bold: true };
   for (const row of keyRows) keys.addRow(row);
 

@@ -101,9 +101,10 @@ export async function getAssessmentReportDetail(
   );
 }
 
-export function importAssessmentMarks(file: File) {
+export function importAssessmentMarks(file: File, activityId: string) {
   const form = new FormData();
   form.set('file', file);
+  form.set('activityId', activityId);
   return apiPostFormData<{ updated: number; unchanged: number }>(
     '/api/assessment-reports/import',
     form,

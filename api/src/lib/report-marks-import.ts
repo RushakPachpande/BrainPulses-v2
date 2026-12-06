@@ -1,4 +1,5 @@
 import type { CellValue, Worksheet } from 'exceljs';
+import { z } from 'zod';
 import { badRequest } from './errors.js';
 import { loadWorkbook } from './excel-workbook.js';
 import { prisma } from './prisma.js';
@@ -18,7 +19,113 @@ export type ParsedMark = {
   questionVersionId: string;
   awarded: number | null;
   q: number;
+  sheetName: string;
+  /** Null when the file has no Activity ID column (an older download). */
+  activityId: string | null;
+  roundId: string | null;
 };
+
+export type MarksTarget = {
+  kind: 'quiz' | 'assessment';
+  activityId: string;
+  activityName: string;
+  rounds: { id: string; name: string }[];
+};
+
+export type MarksAttempt = {
+  id: string;
+  activityId: string;
+  activityName: string;
+  kind: 'quiz' | 'assessment';
+  roundId: string | null;
+  roundName: string | null;
+};
+
+const activityIdSchema = z.string().uuid();
+
+export function requireImportActivityId(value: unknown, kind: 'quiz' | 'assessment'): string {
+  const parsed = activityIdSchema.safeParse(value);
+  if (!parsed.success) {
+    throw badRequest(
+      kind === 'quiz'
+        ? 'Choose a quiz before uploading the file.'
+        : 'Choose an assessment before uploading the file.',
+    );
+  }
+  return parsed.data;
+}
+
+/** Rejects the whole file when any attempt or sheet belongs somewhere else. Writes nothing. */
+export function assertMarksMatchTarget(
+  marks: ParsedMark[],
+  target: MarksTarget,
+  attempts: MarksAttempt[],
+): void {
+  const facts = new Map(attempts.map((attempt) => [attempt.id, attempt]));
+  const attemptIds = [...new Set(marks.map((mark) => mark.attemptId))];
+  for (const attemptId of attemptIds) {
+    const fact = facts.get(attemptId);
+    if (!fact) throw badRequest(`Attempt ${attemptId} was not found.`);
+    const rows = marks.filter((mark) => mark.attemptId === attemptId);
+    const stamped = rows.filter((mark) => mark.activityId != null);
+    if (stamped.length > 0 && stamped.length !== rows.length) {
+      throw badRequest(`ImportKeys is missing Activity ID for attempt ${attemptId}.`);
+    }
+    if (stamped.length > 0) {
+      const activityIds = new Set(stamped.map((mark) => mark.activityId));
+      const roundIds = new Set(stamped.map((mark) => mark.roundId ?? ''));
+      if (activityIds.size !== 1 || roundIds.size !== 1) {
+        throw badRequest(`Attempt ${attemptId} lists more than one activity or round.`);
+      }
+      const activityId = stamped[0]?.activityId ?? '';
+      const roundId = stamped[0]?.roundId ?? null;
+      if (!activityId) {
+        throw badRequest(`ImportKeys is missing Activity ID for attempt ${attemptId}.`);
+      }
+      if (activityId !== fact.activityId || roundId !== (fact.roundId ?? null)) {
+        throw badRequest(
+          `Attempt ${attemptId} does not match the downloaded activity or round. Download the report again.`,
+        );
+      }
+    }
+    const noun = fact.kind === 'quiz' ? 'quiz' : 'assessment';
+    if (fact.kind !== target.kind) {
+      throw badRequest(
+        `This file includes the ${noun} “${fact.activityName}”. Import it from ${fact.kind === 'quiz' ? 'Quiz' : 'Assessment'} reports.`,
+      );
+    }
+    if (fact.activityId !== target.activityId) {
+      const where = target.kind === 'quiz' ? 'quiz' : 'assessment';
+      throw badRequest(
+        `This file includes attempts from “${fact.activityName}”. Choose that ${noun}, or download this ${where}’s report again.`,
+      );
+    }
+    if (target.kind === 'quiz') {
+      if (fact.roundId) throw badRequest(`Attempt ${attemptId} belongs to a round, not this quiz.`);
+    } else if (!fact.roundId || !target.rounds.some((round) => round.id === fact.roundId)) {
+      const label = fact.roundName ? `“${fact.roundName}”` : 'A round in this file';
+      throw badRequest(`${label} is not part of “${target.activityName}”.`);
+    }
+  }
+
+  const bySheet = new Map<string, Set<string>>();
+  for (const mark of marks) {
+    const fact = facts.get(mark.attemptId);
+    if (!fact) continue;
+    const key = `${fact.activityId}\n${fact.roundId ?? ''}`;
+    const keys = bySheet.get(mark.sheetName) ?? new Set<string>();
+    keys.add(key);
+    bySheet.set(mark.sheetName, keys);
+  }
+  for (const [sheetName, keys] of bySheet) {
+    if (keys.size <= 1) continue;
+    throw badRequest(
+      target.kind === 'assessment'
+        ? `Sheet “${sheetName}” mixes more than one round.`
+        : `Sheet “${sheetName}” mixes more than one quiz.`,
+    );
+  }
+}
 
 function cellText(value: CellValue): string {
   if (value == null) return '';
@@ -62,11 +169,20 @@ export async function parseMarksWorkbook(buffer: Buffer): Promise<ParsedMark[]> 
   const qCol = keyHeaders.get('Q');
   const versionCol = keyHeaders.get('Question Version ID');
   const textCol = keyHeaders.get('Question Text');
+  const activityCol = keyHeaders.get('Activity ID');
+  const roundCol = keyHeaders.get('Round ID');
   if (!attemptCol || !qCol || !versionCol || !textCol) {
     throw badRequest('ImportKeys is missing Attempt ID, Q, Question Version ID, or Question Text.');
   }
+  if ((activityCol && !roundCol) || (!activityCol && roundCol)) {
+    throw badRequest('ImportKeys is missing Activity ID or Round ID.');
+  }
+  const identity = Boolean(activityCol && roundCol);
 
-  const keyBy = new Map<string, { versionId: string; text: string }>();
+  const keyBy = new Map<
+    string,
+    { versionId: string; text: string; activityId: string | null; roundId: string | null }
+  >();
   const expectedQs = new Map<string, Set<number>>();
   keys.eachRow((row, rowNumber) => {
     if (rowNumber === 1) return;
@@ -75,7 +191,18 @@ export async function parseMarksWorkbook(buffer: Buffer): Promise<ParsedMark[]> 
     const versionId = cellText(row.getCell(versionCol).value);
     const text = cellText(row.getCell(textCol).value);
     if (!attemptId || !versionId || !Number.isInteger(q) || q < 1) return;
-    keyBy.set(`${attemptId}\n${q}`, { versionId, text });
+    const activityId = identity ? cellText(row.getCell(activityCol!).value) : null;
+    const roundText = identity ? cellText(row.getCell(roundCol!).value) : '';
+    if (identity && !activityId) {
+      throw badRequest(`ImportKeys is missing Activity ID for attempt ${attemptId}.`);
+    }
+    const roundId = identity && roundText ? roundText : null;
+    const key = `${attemptId}\n${q}`;
+    const previous = keyBy.get(key);
+    if (previous && (previous.activityId !== activityId || previous.roundId !== roundId)) {
+      throw badRequest(`Attempt ${attemptId} lists more than one activity or round.`);
+    }
+    keyBy.set(key, { versionId, text, activityId, roundId });
     const qs = expectedQs.get(attemptId) ?? new Set<number>();
     qs.add(q);
     expectedQs.set(attemptId, qs);
@@ -136,6 +263,9 @@ export async function parseMarksWorkbook(buffer: Buffer): Promise<ParsedMark[]> 
           questionVersionId: key.versionId,
           awarded,
           q: col.q,
+          sheetName: sheet.name,
+          activityId: key.activityId,
+          roundId: key.roundId,
         });
       }
     });
@@ -148,8 +278,39 @@ function sameAward(previous: number | null, next: number | null): boolean {
   return Math.abs(previous - next) < 1e-9;
 }
 
+export type ImportMarksTarget = {
+  kind: 'quiz' | 'assessment';
+  activityId: string;
+};
+
 /** Writes Qn Marks onto the submitted attempts in this organization and recomputes each result. */
-export async function importReportMarks(organizationId: string, buffer: Buffer) {
+export async function importReportMarks(
+  organizationId: string,
+  buffer: Buffer,
+  target: ImportMarksTarget,
+) {
+  const activity = await prisma.activity.findFirst({
+    where: { organizationId, id: target.activityId },
+    select: {
+      id: true,
+      name: true,
+      kind: true,
+      rounds: { select: { id: true, name: true } },
+    },
+  });
+  if (!activity) {
+    throw badRequest(
+      target.kind === 'quiz' ? 'Choose a quiz that exists.' : 'Choose an assessment that exists.',
+    );
+  }
+  if (activity.kind !== target.kind) {
+    throw badRequest(
+      activity.kind === 'quiz'
+        ? 'This is a quiz. Import it from Quiz reports.'
+        : 'This is an assessment. Import it from Assessment reports.',
+    );
+  }
+
   const marks = await parseMarksWorkbook(buffer);
   const byAttempt = new Map<string, ParsedMark[]>();
   for (const mark of marks) {
@@ -172,6 +333,24 @@ export async function importReportMarks(organizationId: string, buffer: Buffer) 
     }
     if (!attempt.result) throw badRequest(`Attempt ${id} has no result to update.`);
   }
+
+  assertMarksMatchTarget(
+    marks,
+    {
+      kind: target.kind,
+      activityId: activity.id,
+      activityName: activity.name,
+      rounds: activity.rounds,
+    },
+    attempts.map((attempt) => ({
+      id: attempt.id,
+      activityId: attempt.activityId,
+      activityName: attempt.activity.name,
+      kind: attempt.activity.kind,
+      roundId: attempt.roundId,
+      roundName: attempt.round?.name ?? null,
+    })),
+  );
 
   const versionIds = [
     ...new Set(attempts.flatMap((attempt) => attempt.responses.map((r) => r.questionVersionId))),

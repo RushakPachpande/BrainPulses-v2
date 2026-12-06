@@ -188,6 +188,8 @@ export async function buildReportWorkbook(
       const attempt = row.bestAttemptId ? context.attempts.get(row.bestAttemptId) : undefined;
       return {
         attemptId: row.bestAttemptId,
+        activityId: row.activityId,
+        roundId: null,
         summary: summaryCells(row, context),
         questionIds: attempt?.questionIds ?? [],
         answers: attempt?.answers ?? new Map(),

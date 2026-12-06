@@ -529,6 +529,12 @@ export function AssessmentReportsPage() {
           ) : null}
           {canImport ? (
             <ImportMarksButton
+              kind="assessment"
+              options={(data?.options.assessments ?? []).map((item) => ({
+                id: item.id,
+                name: item.name,
+              }))}
+              selectedId={activityIds.length === 1 ? activityIds[0] : null}
               importFile={importAssessmentMarks}
               onImported={() => void refetch()}
             />

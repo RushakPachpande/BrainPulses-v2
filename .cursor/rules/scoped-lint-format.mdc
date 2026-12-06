@@ -1,0 +1,39 @@
+---
+description: Lint and format only changed files with cache; never full-package checks unless asked
+alwaysApply: true
+---
+
+# Scoped lint and format
+
+Do **not** run package-wide `npm run lint`, `npm run format`, or `npm run check` after ordinary edits. Those scan the whole package, burn tokens, and waste time. Prefer file-scoped commands in the package you touched (`admin/`, `api/`, or `participant/`).
+
+## Default (after edits)
+
+Pass **only the files you changed** (or that share a type/lint surface with them):
+
+```powershell
+# From admin/, api/, or participant/
+npx eslint --cache --cache-location .eslintcache path/to/file.tsx path/to/other.ts
+npx prettier --cache --write path/to/file.tsx path/to/other.ts
+```
+
+- Use `--cache` for ESLint and Prettier when available (cache files stay gitignored).
+- Typecheck: prefer `tsc -b --pretty false` only if types/exports moved; otherwise skip or use IDE/ReadLints for the edited files.
+- Prefer the IDE **ReadLints** / Problems on touched files before shelling out.
+
+```text
+❌ BAD — npm run lint; npm run format; npm run check after a one-file UI tweak
+✅ GOOD — eslint --cache and prettier --cache on the edited paths only
+```
+
+## When full-package is allowed
+
+Run `npm run lint` / `format` / `check` (or root `lint:admin` etc.) **only** when the user asks for a full check, a release/verify gate, or you changed ESLint/Prettier config, shared `tsconfig`, or many files across the package.
+
+## Never scan these
+
+Do not pass or walk: `node_modules/`, `dist/`, `coverage/`, `.vite/`, `uploads/`, `references/`, `graphify-out/`, lockfiles, binaries, or env files. Rely on each package’s `eslint` `ignores` and `.prettierignore`; do not invent a second scan root.
+
+## Cross-rule note
+
+This overrides “run `npm run lint` / `format:check` after every change” in other rules. Still fix lint you introduced on the files you touched (`respect-lint`).

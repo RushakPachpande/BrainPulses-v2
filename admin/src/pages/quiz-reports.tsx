@@ -428,7 +428,16 @@ export function QuizReportsPage() {
             </Button>
           ) : null}
           {canImport ? (
-            <ImportMarksButton importFile={importQuizMarks} onImported={() => void refetch()} />
+            <ImportMarksButton
+              kind="quiz"
+              options={(data?.options.quizzes ?? []).map((quiz) => ({
+                id: quiz.id,
+                name: quiz.name,
+              }))}
+              selectedId={activityIds.length === 1 ? activityIds[0] : null}
+              importFile={importQuizMarks}
+              onImported={() => void refetch()}
+            />
           ) : null}
           {data && activityIds.length !== 1 ? (
             <DownloadReportHint

@@ -212,6 +212,8 @@ export async function buildAssessmentWorkbook(
       const attempt = row.bestAttemptId ? context.attempts.get(row.bestAttemptId) : undefined;
       return {
         attemptId: row.bestAttemptId,
+        activityId: row.activityId,
+        roundId: row.roundId,
         summary: summaryCells(row, context),
         questionIds: attempt?.questionIds ?? [],
         answers: attempt?.answers ?? new Map(),

@@ -12,6 +12,15 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { FieldLabel } from '@/components/ui/field';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 
 const QUIZ_ABSENT_HINT =
   'Adds registered participants with no submitted attempt (Not started, and In progress while the quiz is active). Their score columns are left blank.';
@@ -98,26 +107,44 @@ export function QuizReportDownloadDialog({
 }
 
 export function ImportMarksButton({
+  kind,
+  options,
+  selectedId,
   importFile,
   onImported,
 }: {
-  importFile: (file: File) => Promise<{ updated: number; unchanged: number }>;
+  kind: 'quiz' | 'assessment';
+  options: { id: string; name: string }[];
+  selectedId?: string | null;
+  importFile: (file: File, activityId: string) => Promise<{ updated: number; unchanged: number }>;
   onImported?: () => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const [open, setOpen] = useState(false);
+  const [activityId, setActivityId] = useState('');
   const [busy, setBusy] = useState(false);
+  const label = kind === 'quiz' ? 'Quiz' : 'Assessment';
+  const chosen = options.some((option) => option.id === activityId);
+
+  function openDialog() {
+    const initial =
+      selectedId && options.some((option) => option.id === selectedId) ? selectedId : '';
+    setActivityId(initial);
+    setOpen(true);
+  }
 
   async function onFile(file: File | undefined) {
-    if (!file) return;
+    if (!file || !chosen) return;
     setBusy(true);
     try {
-      const result = await importFile(file);
+      const result = await importFile(file, activityId);
       toast.success(
         result.updated === 0
           ? 'No marks changed'
           : `Updated marks for ${result.updated} ${result.updated === 1 ? 'attempt' : 'attempts'}`,
       );
       onImported?.();
+      setOpen(false);
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Couldn't import marks. Try again.");
     } finally {
@@ -127,25 +154,72 @@ export function ImportMarksButton({
   }
 
   return (
-    <div className="inline-flex">
-      <input
-        ref={inputRef}
-        type="file"
-        accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-        className="sr-only"
-        aria-label="Import marks workbook"
-        disabled={busy}
-        onChange={(event) => void onFile(event.target.files?.[0])}
-      />
-      <Button
-        type="button"
-        variant="outline"
-        disabled={busy}
-        aria-busy={busy}
-        onClick={() => inputRef.current?.click()}
-      >
+    <>
+      <Button type="button" variant="outline" disabled={busy} aria-busy={busy} onClick={openDialog}>
         Import marks
       </Button>
-    </div>
+      <Dialog
+        open={open}
+        onOpenChange={(next) => {
+          if (busy) return;
+          setOpen(next);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Import marks</DialogTitle>
+            <DialogDescription>
+              {kind === 'quiz'
+                ? 'Choose the quiz these marks belong to. The file is rejected if it contains another quiz.'
+                : 'Choose the assessment these marks belong to. The file is rejected if a round is not part of that assessment.'}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-2">
+            <FieldLabel htmlFor="import-marks-activity">{label}</FieldLabel>
+            <Select
+              value={activityId || undefined}
+              onValueChange={(next) => {
+                if (next) setActivityId(next);
+              }}
+            >
+              <SelectTrigger id="import-marks-activity" className="w-full">
+                <SelectValue placeholder={`Choose a ${label.toLowerCase()}`} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  {options.map((option) => (
+                    <SelectItem key={option.id} value={option.id}>
+                      {option.name}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          </div>
+          <input
+            ref={inputRef}
+            type="file"
+            accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            className="sr-only"
+            aria-label="Import marks workbook"
+            disabled={busy || !chosen}
+            onChange={(event) => void onFile(event.target.files?.[0])}
+          />
+          <DialogFooter>
+            <Button type="button" variant="outline" disabled={busy} onClick={() => setOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              disabled={busy || !chosen}
+              aria-busy={busy}
+              onClick={() => inputRef.current?.click()}
+            >
+              Choose file
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

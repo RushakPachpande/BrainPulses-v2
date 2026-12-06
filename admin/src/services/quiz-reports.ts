@@ -143,9 +143,10 @@ export async function getQuizReportDetail(
   });
 }
 
-export function importQuizMarks(file: File) {
+export function importQuizMarks(file: File, activityId: string) {
   const form = new FormData();
   form.set('file', file);
+  form.set('activityId', activityId);
   return apiPostFormData<{ updated: number; unchanged: number }>('/api/quiz-reports/import', form);
 }
 
