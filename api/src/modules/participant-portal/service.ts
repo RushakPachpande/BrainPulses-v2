@@ -240,6 +240,7 @@ export async function listMyActivities(
                   attempt.status === 'abandoned',
               ).length,
               onExit: roundSettings.onExit,
+              discardUsesAttempt: roundSettings.discardUsesAttempt,
               maxAttempts: roundSettings.maxAttempts,
               passRequired: roundSettings.passRequired,
               passed: latestResult ? resultClearsRound(latestResult, roundSettings, false) : null,
@@ -307,6 +308,7 @@ export async function listMyActivities(
               extraAttempts,
               canStartAnother,
               onExit: quizSettings?.onExit ?? 'keep_timer',
+              discardUsesAttempt: quizSettings?.discardUsesAttempt ?? true,
             }
           : {}),
         instructions: activity.instructions ?? null,

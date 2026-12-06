@@ -21,6 +21,8 @@ export type QuizSettings = {
   /** Null means every active question. */
   questionLimit: number | null;
   onExit: OnExit;
+  /** When false, Exit or Back deletes the open attempt instead of counting it. */
+  discardUsesAttempt: boolean;
 };
 
 export const defaultQuizSettings: QuizSettings = {
@@ -36,6 +38,7 @@ export const defaultQuizSettings: QuizSettings = {
   maxAttempts: 1,
   questionLimit: null,
   onExit: 'keep_timer',
+  discardUsesAttempt: true,
 };
 
 function parseScoreRelease(q: Record<string, unknown>): ScoreRelease {
@@ -108,7 +111,16 @@ export function parseQuizSettings(settings: Prisma.JsonValue | null | undefined)
     maxAttempts: parseMaxAttempts(q.maxAttempts),
     questionLimit: parseQuestionLimit(q.questionLimit),
     onExit: q.onExit === 'discard_attempt' ? 'discard_attempt' : 'keep_timer',
+    discardUsesAttempt: q.discardUsesAttempt === false ? false : true,
   };
+}
+
+/** Exit or Back removes the open attempt and does not count it. */
+export function leaveReturnsAttempt(settings: {
+  onExit: OnExit;
+  discardUsesAttempt: boolean;
+}): boolean {
+  return settings.onExit === 'discard_attempt' && settings.discardUsesAttempt === false;
 }
 
 /**

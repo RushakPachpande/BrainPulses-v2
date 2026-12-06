@@ -3,7 +3,12 @@ import { writeAudit } from '../../lib/audit.js';
 import { invalidateDashboard } from '../../lib/cache.js';
 import { AppError, badRequest, conflict, forbidden, notFound } from '../../lib/errors.js';
 import { prisma } from '../../lib/prisma.js';
-import { isQuizScoreVisible, parseQuizSettings, shuffleInPlace } from '../../lib/quiz-settings.js';
+import {
+  isQuizScoreVisible,
+  leaveReturnsAttempt,
+  parseQuizSettings,
+  shuffleInPlace,
+} from '../../lib/quiz-settings.js';
 import {
   buildDisplayOrder,
   selectAttemptItems,
@@ -287,6 +292,7 @@ function mapAttempt(
     questionsCompulsory,
     forwardOnly,
     onExit: behaviour?.onExit ?? 'keep_timer',
+    discardUsesAttempt: behaviour?.discardUsesAttempt ?? true,
     serverNow: new Date().toISOString(),
     currentQuestionIndex: a.currentQuestionIndex ?? 0,
     closedQuestionVersionIds: a.closedQuestionVersionIds ?? [],
@@ -1472,7 +1478,8 @@ async function submitAttemptInternal(
 
 /**
  * Participant confirmed Exit or Back while the activity is set to discard.
- * Refresh and tab close must not call this. The attempt counts toward the limit.
+ * Refresh and tab close must not call this. A counted discard uses one attempt.
+ * Giving the attempt back deletes it, so the next start is a new paper.
  */
 export async function abandonAttempt(
   organizationId: string,
@@ -1486,29 +1493,35 @@ export async function abandonAttempt(
   if (!attempt) throw notFound('Attempt not found.');
   if (attempt.status !== 'in_progress') throw conflict('This attempt is already closed.');
 
-  const onExit =
+  const behaviour =
     attempt.activity.kind === 'quiz'
-      ? parseQuizSettings(attempt.activity.settings).onExit
+      ? parseQuizSettings(attempt.activity.settings)
       : attempt.round
-        ? parseRoundRow(attempt.round).onExit
-        : 'keep_timer';
-  if (onExit !== 'discard_attempt') {
+        ? parseRoundRow(attempt.round)
+        : null;
+  if (!behaviour || behaviour.onExit !== 'discard_attempt') {
     throw conflict('This activity keeps the timer running when you leave.');
   }
 
-  await prisma.attempt.update({
-    where: { id: attempt.id },
-    data: { status: 'abandoned', isAuthoritative: false, submittedAt: new Date() },
-  });
+  const returned = leaveReturnsAttempt(behaviour);
   await writeAudit({
     organizationId,
     actorType: 'participant',
     action: 'attempt.abandon',
     targetType: 'attempt',
     targetId: attemptId,
+    metadata: { discardUsesAttempt: !returned },
   });
+  if (returned) {
+    await prisma.attempt.delete({ where: { id: attempt.id } });
+  } else {
+    await prisma.attempt.update({
+      where: { id: attempt.id },
+      data: { status: 'abandoned', isAuthoritative: false, submittedAt: new Date() },
+    });
+  }
   await invalidateDashboard(organizationId);
-  return { abandoned: true };
+  return { abandoned: true, returned };
 }
 
 export async function submitAttempt(

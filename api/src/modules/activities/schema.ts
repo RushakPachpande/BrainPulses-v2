@@ -29,6 +29,7 @@ export const quizSettingsSchema = z
     maxAttempts: z.number().int().min(1).max(100).nullable().default(1),
     questionLimit: z.number().int().min(1).max(500).nullable().default(null),
     onExit: z.enum(['keep_timer', 'discard_attempt']).default('keep_timer'),
+    discardUsesAttempt: z.boolean().default(true),
   })
   .strict()
   .superRefine((val, ctx) => {
@@ -76,6 +77,7 @@ export const roundBehaviourSettingsSchema = z
     questionLimit: z.number().int().min(1).max(500).nullable().default(null),
     passRequired: z.boolean().default(true),
     onExit: z.enum(['keep_timer', 'discard_attempt']).default('keep_timer'),
+    discardUsesAttempt: z.boolean().default(true),
   })
   .strict()
   .superRefine((val, ctx) => {

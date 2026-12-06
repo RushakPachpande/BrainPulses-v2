@@ -51,6 +51,7 @@ describe('quiz ops', () => {
     assert.equal(defaults.scoreRelease, 'after_submit');
     assert.equal(defaults.maxAttempts, 1);
     assert.equal(defaults.onExit, 'keep_timer');
+    assert.equal(defaults.discardUsesAttempt, true);
     assert.equal(defaults.showQuestionPanel, true);
     assert.equal(defaults.questionsCompulsory, true);
 

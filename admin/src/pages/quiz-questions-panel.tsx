@@ -1,7 +1,14 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { DownloadIcon, FileSpreadsheetIcon, PlusIcon, UploadIcon } from 'lucide-react';
+import {
+  ChevronDownIcon,
+  DownloadIcon,
+  FileSpreadsheetIcon,
+  PlusIcon,
+  UploadIcon,
+} from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { ImportResultDialog } from '@/components/import-result-dialog';
 import { QuestionImportUpdatesDialog } from '@/components/question-import-updates-dialog';
 import {
@@ -75,12 +82,15 @@ export function QuizQuestionsPanel({
   onEnsureBank,
   onCount,
   kind = 'quiz',
+  collapsible = false,
 }: {
   bankId: string | null;
   readOnly: boolean;
   kind?: 'quiz' | 'assessment';
   onEnsureBank: () => Promise<string | null>;
   onCount?: (count: number) => void;
+  /** Round editors can close the question list. The quiz step keeps it open. */
+  collapsible?: boolean;
 }) {
   const confirm = useConfirm();
   const orgId = useOrgId();
@@ -112,6 +122,9 @@ export function QuizQuestionsPanel({
   const [pageSize, setPageSize] = useState('10');
   const onCountRef = useRef(onCount);
   onCountRef.current = onCount;
+  const questionsPanelId = useId();
+  const [questionsOpen, setQuestionsOpen] = useState(false);
+  const showQuestions = !collapsible || questionsOpen;
 
   useEffect(() => {
     if (!bankId) {
@@ -405,20 +418,44 @@ export function QuizQuestionsPanel({
   }
 
   const activeCount = questions.filter((item) => isQuestionActive(item)).length;
+  const questionSummary = loading
+    ? 'Loading questions…'
+    : `${questions.length} question${questions.length === 1 ? '' : 's'} (${activeCount} active)`;
 
   return (
     <>
       <Card>
-        <CardHeader className="border-b border-border/70">
+        <CardHeader className={showQuestions ? 'border-b border-border/70' : undefined}>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-            <div>
-              <CardTitle>Questions</CardTitle>
-              <CardDescription>
-                {loading
-                  ? 'Loading questions…'
-                  : `${questions.length} question${questions.length === 1 ? '' : 's'} (${activeCount} active). MCQ has one correct option. MSQ shows “Select all that apply.”`}
-              </CardDescription>
-            </div>
+            {collapsible ? (
+              <Button
+                type="button"
+                variant="ghost"
+                className="w-full min-w-0 justify-start gap-3 px-2 text-left whitespace-nowrap sm:flex-1"
+                aria-expanded={showQuestions}
+                aria-controls={showQuestions ? questionsPanelId : undefined}
+                onClick={() => setQuestionsOpen((open) => !open)}
+              >
+                <ChevronDownIcon
+                  aria-hidden
+                  className={cn(
+                    'size-4 shrink-0 transition-transform motion-reduce:transition-none',
+                    showQuestions && 'rotate-180',
+                  )}
+                />
+                <span className="min-w-0 flex-1 truncate">
+                  <span className="font-medium text-foreground">Questions</span>
+                  <span className="font-normal text-muted-foreground">{` · ${questionSummary}`}</span>
+                </span>
+              </Button>
+            ) : (
+              <div>
+                <CardTitle>Questions</CardTitle>
+                <CardDescription>
+                  {questionSummary}. MCQ has one correct option. MSQ shows “Select all that apply.”
+                </CardDescription>
+              </div>
+            )}
             <div className="flex flex-wrap gap-2">
               <input
                 ref={fileInputRef}
@@ -468,218 +505,225 @@ export function QuizQuestionsPanel({
             </div>
           </div>
         </CardHeader>
-        <CardContent className="flex flex-col gap-4 pt-5">
-          {questions.length === 0 && !loading ? (
-            <p className="text-sm text-muted-foreground">
-              No questions yet. Add one here, or import a spreadsheet.
-            </p>
-          ) : (
-            <>
-              <Toolbar
-                filters={filters}
-                searchPlaceholder="Search questions"
-                searchValue={search}
-                onSearchChange={setSearch}
-                actions={
-                  !readOnly && selected.size > 0 ? (
-                    <div className="flex flex-wrap gap-2">
-                      {inactiveIds.length > 0 ? (
+        {showQuestions ? (
+          <CardContent id={questionsPanelId} className="flex flex-col gap-4 pt-5">
+            {collapsible ? (
+              <p className="text-sm text-muted-foreground">
+                MCQ has one correct option. MSQ shows “Select all that apply.”
+              </p>
+            ) : null}
+            {questions.length === 0 && !loading ? (
+              <p className="text-sm text-muted-foreground">
+                No questions yet. Add one here, or import a spreadsheet.
+              </p>
+            ) : (
+              <>
+                <Toolbar
+                  filters={filters}
+                  searchPlaceholder="Search questions"
+                  searchValue={search}
+                  onSearchChange={setSearch}
+                  actions={
+                    !readOnly && selected.size > 0 ? (
+                      <div className="flex flex-wrap gap-2">
+                        {inactiveIds.length > 0 ? (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            disabled={Boolean(bulkAction)}
+                            onClick={() => void changeSelectedStatus('activate')}
+                          >
+                            Activate{inactiveIds.length > 1 ? ` (${inactiveIds.length})` : ''}
+                          </Button>
+                        ) : null}
+                        {activeIds.length > 0 ? (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            disabled={Boolean(bulkAction)}
+                            onClick={() => void changeSelectedStatus('deactivate')}
+                          >
+                            Deactivate{activeIds.length > 1 ? ` (${activeIds.length})` : ''}
+                          </Button>
+                        ) : null}
                         <Button
                           type="button"
-                          variant="outline"
+                          variant="destructive"
                           disabled={Boolean(bulkAction)}
-                          onClick={() => void changeSelectedStatus('activate')}
+                          onClick={() => void removeSelected()}
                         >
-                          Activate{inactiveIds.length > 1 ? ` (${inactiveIds.length})` : ''}
+                          Delete{selected.size > 1 ? ` (${selected.size})` : ''}
                         </Button>
-                      ) : null}
-                      {activeIds.length > 0 ? (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          disabled={Boolean(bulkAction)}
-                          onClick={() => void changeSelectedStatus('deactivate')}
-                        >
-                          Deactivate{activeIds.length > 1 ? ` (${activeIds.length})` : ''}
-                        </Button>
-                      ) : null}
+                      </div>
+                    ) : undefined
+                  }
+                />
+                {filteredQuestions.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">
+                    No questions match this status filter.
+                  </p>
+                ) : (
+                  <div className="overflow-x-auto rounded-lg border border-border">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          {!readOnly ? (
+                            <TableHead className="w-10">
+                              <Checkbox
+                                checked={
+                                  allFilteredSelected
+                                    ? true
+                                    : someFilteredSelected
+                                      ? 'indeterminate'
+                                      : false
+                                }
+                                onCheckedChange={(value) => {
+                                  const checked = value === true;
+                                  setSelected((prev) => {
+                                    const next = new Set(prev);
+                                    for (const id of filteredIds) {
+                                      if (checked) next.add(id);
+                                      else next.delete(id);
+                                    }
+                                    return next;
+                                  });
+                                }}
+                                aria-label="Select all questions on this list"
+                              />
+                            </TableHead>
+                          ) : null}
+                          <TableHead>Question</TableHead>
+                          <TableHead>Type</TableHead>
+                          <TableHead>Points</TableHead>
+                          <TableHead>Status</TableHead>
+                          <TableHead className="w-12">
+                            <span className="sr-only">Actions</span>
+                          </TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {pageRows.map((item) => {
+                          const active = isQuestionActive(item);
+                          return (
+                            <TableRow key={item.id}>
+                              {!readOnly ? (
+                                <TableCell>
+                                  <Checkbox
+                                    checked={selected.has(item.id)}
+                                    onCheckedChange={(value) => {
+                                      const checked = value === true;
+                                      setSelected((prev) => {
+                                        const next = new Set(prev);
+                                        if (checked) next.add(item.id);
+                                        else next.delete(item.id);
+                                        return next;
+                                      });
+                                    }}
+                                    aria-label={`Select question ${item.code || item.id}`}
+                                  />
+                                </TableCell>
+                              ) : null}
+                              <TableCell className="max-w-md">
+                                <span className="line-clamp-2 font-medium">
+                                  {item.question.trim() || '(Image question)'}
+                                </span>
+                                {item.type === 'multiple_mcq' ? (
+                                  <span className="mt-1 block text-sm text-muted-foreground">
+                                    Select all that apply.
+                                  </span>
+                                ) : null}
+                              </TableCell>
+                              <TableCell className="whitespace-nowrap">
+                                {bankQuestionTypeLabel(item.type)}
+                              </TableCell>
+                              <TableCell>{item.points}</TableCell>
+                              <TableCell>
+                                <AccountStatusPill value={active ? 'Active' : 'Inactive'} />
+                              </TableCell>
+                              <TableCell>
+                                {readOnly ? (
+                                  <RowActions view={{ onClick: () => openView(item) }} />
+                                ) : (
+                                  <RowActions
+                                    edit={{ onClick: () => openEdit(item) }}
+                                    activate={
+                                      active
+                                        ? undefined
+                                        : { onClick: () => void setOneActive(item, true) }
+                                    }
+                                    deactivate={
+                                      active
+                                        ? { onClick: () => void setOneActive(item, false) }
+                                        : undefined
+                                    }
+                                    remove={{ onClick: () => void removeOne(item) }}
+                                  />
+                                )}
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })}
+                      </TableBody>
+                    </Table>
+                  </div>
+                )}
+                <div className="flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
+                  <p className="text-sm text-muted-foreground">
+                    Showing {filteredQuestions.length === 0 ? 0 : start + 1} to {end} of{' '}
+                    {filteredQuestions.length} questions
+                  </p>
+                  <div className="flex flex-nowrap items-center justify-between gap-2 sm:justify-end">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="whitespace-nowrap text-xs text-muted-foreground sm:text-sm">
+                        Rows per page
+                      </span>
+                      <Select
+                        value={pageSize}
+                        onValueChange={(value) => {
+                          setPageSize(value);
+                          setPage(1);
+                        }}
+                      >
+                        <SelectTrigger aria-label="Rows per page" className="w-16 shrink-0 sm:w-20">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectGroup>
+                            {['10', '20', '50'].map((value) => (
+                              <SelectItem key={value} value={value}>
+                                {value}
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="flex items-center gap-1">
                       <Button
                         type="button"
-                        variant="destructive"
-                        disabled={Boolean(bulkAction)}
-                        onClick={() => void removeSelected()}
+                        variant="outline"
+                        size="sm"
+                        disabled={safePage <= 1}
+                        onClick={() => setPage(safePage - 1)}
                       >
-                        Delete{selected.size > 1 ? ` (${selected.size})` : ''}
+                        Previous
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={safePage >= pageCount}
+                        onClick={() => setPage(safePage + 1)}
+                      >
+                        Next
                       </Button>
                     </div>
-                  ) : undefined
-                }
-              />
-              {filteredQuestions.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                  No questions match this status filter.
-                </p>
-              ) : (
-                <div className="overflow-x-auto rounded-lg border border-border">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        {!readOnly ? (
-                          <TableHead className="w-10">
-                            <Checkbox
-                              checked={
-                                allFilteredSelected
-                                  ? true
-                                  : someFilteredSelected
-                                    ? 'indeterminate'
-                                    : false
-                              }
-                              onCheckedChange={(value) => {
-                                const checked = value === true;
-                                setSelected((prev) => {
-                                  const next = new Set(prev);
-                                  for (const id of filteredIds) {
-                                    if (checked) next.add(id);
-                                    else next.delete(id);
-                                  }
-                                  return next;
-                                });
-                              }}
-                              aria-label="Select all questions on this list"
-                            />
-                          </TableHead>
-                        ) : null}
-                        <TableHead>Question</TableHead>
-                        <TableHead>Type</TableHead>
-                        <TableHead>Points</TableHead>
-                        <TableHead>Status</TableHead>
-                        <TableHead className="w-12">
-                          <span className="sr-only">Actions</span>
-                        </TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {pageRows.map((item) => {
-                        const active = isQuestionActive(item);
-                        return (
-                          <TableRow key={item.id}>
-                            {!readOnly ? (
-                              <TableCell>
-                                <Checkbox
-                                  checked={selected.has(item.id)}
-                                  onCheckedChange={(value) => {
-                                    const checked = value === true;
-                                    setSelected((prev) => {
-                                      const next = new Set(prev);
-                                      if (checked) next.add(item.id);
-                                      else next.delete(item.id);
-                                      return next;
-                                    });
-                                  }}
-                                  aria-label={`Select question ${item.code || item.id}`}
-                                />
-                              </TableCell>
-                            ) : null}
-                            <TableCell className="max-w-md">
-                              <span className="line-clamp-2 font-medium">
-                                {item.question.trim() || '(Image question)'}
-                              </span>
-                              {item.type === 'multiple_mcq' ? (
-                                <span className="mt-1 block text-sm text-muted-foreground">
-                                  Select all that apply.
-                                </span>
-                              ) : null}
-                            </TableCell>
-                            <TableCell className="whitespace-nowrap">
-                              {bankQuestionTypeLabel(item.type)}
-                            </TableCell>
-                            <TableCell>{item.points}</TableCell>
-                            <TableCell>
-                              <AccountStatusPill value={active ? 'Active' : 'Inactive'} />
-                            </TableCell>
-                            <TableCell>
-                              {readOnly ? (
-                                <RowActions view={{ onClick: () => openView(item) }} />
-                              ) : (
-                                <RowActions
-                                  edit={{ onClick: () => openEdit(item) }}
-                                  activate={
-                                    active
-                                      ? undefined
-                                      : { onClick: () => void setOneActive(item, true) }
-                                  }
-                                  deactivate={
-                                    active
-                                      ? { onClick: () => void setOneActive(item, false) }
-                                      : undefined
-                                  }
-                                  remove={{ onClick: () => void removeOne(item) }}
-                                />
-                              )}
-                            </TableCell>
-                          </TableRow>
-                        );
-                      })}
-                    </TableBody>
-                  </Table>
-                </div>
-              )}
-              <div className="flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-sm text-muted-foreground">
-                  Showing {filteredQuestions.length === 0 ? 0 : start + 1} to {end} of{' '}
-                  {filteredQuestions.length} questions
-                </p>
-                <div className="flex flex-nowrap items-center justify-between gap-2 sm:justify-end">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <span className="whitespace-nowrap text-xs text-muted-foreground sm:text-sm">
-                      Rows per page
-                    </span>
-                    <Select
-                      value={pageSize}
-                      onValueChange={(value) => {
-                        setPageSize(value);
-                        setPage(1);
-                      }}
-                    >
-                      <SelectTrigger aria-label="Rows per page" className="w-16 shrink-0 sm:w-20">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectGroup>
-                          {['10', '20', '50'].map((value) => (
-                            <SelectItem key={value} value={value}>
-                              {value}
-                            </SelectItem>
-                          ))}
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={safePage <= 1}
-                      onClick={() => setPage(safePage - 1)}
-                    >
-                      Previous
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={safePage >= pageCount}
-                      onClick={() => setPage(safePage + 1)}
-                    >
-                      Next
-                    </Button>
                   </div>
                 </div>
-              </div>
-            </>
-          )}
-        </CardContent>
+              </>
+            )}
+          </CardContent>
+        ) : null}
         {dialog ? (
           <BankQuestionDialog
             open

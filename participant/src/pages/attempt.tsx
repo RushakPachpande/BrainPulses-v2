@@ -852,7 +852,9 @@ export function AttemptPage({ mode }: { mode: 'resume' | 'start' }) {
           title: 'Leave this attempt?',
           body:
             attempt.onExit === 'discard_attempt'
-              ? 'Leaving now discards this attempt and uses one attempt. If none are left, you cannot start again. Refreshing or closing the tab keeps the timer running.'
+              ? attempt.discardUsesAttempt === false
+                ? 'Leaving now discards your answers. This attempt is not used, so you can start again. Refreshing or closing the tab keeps the timer running.'
+                : 'Leaving now discards this attempt and uses one attempt. If none are left, you cannot start again. Refreshing or closing the tab keeps the timer running.'
               : 'Your answers are saved and the timer keeps running. You can continue from the activity page.',
           stay: 'Stay',
           go: attempt.onExit === 'discard_attempt' ? 'Discard and leave' : 'Leave',

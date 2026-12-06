@@ -69,6 +69,8 @@ export type QuizActivitySettings = {
   /** Null means every active question. */
   questionLimit: number | null;
   onExit: 'keep_timer' | 'discard_attempt';
+  /** When false, Exit or Back deletes the open attempt instead of counting it. */
+  discardUsesAttempt: boolean;
 };
 
 export type ActivitySettings = {
@@ -105,6 +107,8 @@ export type RoundBehaviourSettings = {
   /** When false, submitting the round opens the next one without a pass mark. */
   passRequired: boolean;
   onExit: 'keep_timer' | 'discard_attempt';
+  /** When false, Exit or Back deletes the open attempt instead of counting it. */
+  discardUsesAttempt: boolean;
 };
 
 export type ActivityRoundDetail = {

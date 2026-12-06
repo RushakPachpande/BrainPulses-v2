@@ -16,6 +16,8 @@ export type ParticipantActivityRound = {
   attemptsUsed?: number;
   maxAttempts?: number | null;
   onExit?: 'keep_timer' | 'discard_attempt';
+  /** When false, Exit or Back deletes the open attempt instead of counting it. */
+  discardUsesAttempt?: boolean;
   /** When false, submitting this round opens the next one without a pass mark. */
   passRequired?: boolean;
   passed?: boolean | null;
@@ -46,6 +48,8 @@ export type ParticipantActivity = {
   extraAttempts?: number;
   canStartAnother?: boolean;
   onExit?: 'keep_timer' | 'discard_attempt';
+  /** When false, Exit or Back deletes the open attempt instead of counting it. */
+  discardUsesAttempt?: boolean;
   instructions?: string | null;
   imageFileId?: string | null;
   sponsorName?: string | null;
@@ -148,6 +152,8 @@ export type AttemptState = {
   /** Server clock when this payload was built. */
   serverNow?: string;
   onExit?: 'keep_timer' | 'discard_attempt';
+  /** When false, Exit or Back deletes the open attempt instead of counting it. */
+  discardUsesAttempt?: boolean;
   currentQuestionIndex?: number;
   closedQuestionVersionIds?: string[];
   responses: { questionVersionId: string; answer: unknown; revision: number }[];

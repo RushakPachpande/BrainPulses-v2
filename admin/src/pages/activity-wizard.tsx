@@ -89,6 +89,7 @@ const defaultQuizSettings = (): QuizActivitySettings => ({
   maxAttempts: 1,
   questionLimit: null,
   onExit: 'keep_timer',
+  discardUsesAttempt: true,
 });
 
 const defaultRoundBehaviour = (): RoundBehaviourSettings => ({
@@ -105,6 +106,7 @@ const defaultRoundBehaviour = (): RoundBehaviourSettings => ({
   questionLimit: null,
   passRequired: true,
   onExit: 'keep_timer',
+  discardUsesAttempt: true,
 });
 
 type RoundDraft = {
@@ -1272,6 +1274,7 @@ export function ActivityWizardPage({ kind, mode }: { kind: ActivityKind; mode: W
                         <QuizQuestionsPanel
                           bankId={round.localBankId}
                           kind="assessment"
+                          collapsible
                           readOnly={readOnly}
                           onCount={(count) =>
                             setRounds((prev) => {
@@ -1709,12 +1712,22 @@ export function ActivityWizardPage({ kind, mode }: { kind: ActivityKind; mode: W
                               <ExitBehaviorField
                                 id={`round-on-exit-${round.key}`}
                                 value={round.settings.onExit}
+                                discardUsesAttempt={round.settings.discardUsesAttempt}
                                 disabled={readOnly}
                                 onChange={(onExit) =>
                                   setRounds((prev) =>
                                     prev.map((r) =>
                                       r.key === round.key
                                         ? { ...r, settings: { ...r.settings, onExit } }
+                                        : r,
+                                    ),
+                                  )
+                                }
+                                onDiscardUsesAttemptChange={(discardUsesAttempt) =>
+                                  setRounds((prev) =>
+                                    prev.map((r) =>
+                                      r.key === round.key
+                                        ? { ...r, settings: { ...r.settings, discardUsesAttempt } }
                                         : r,
                                     ),
                                   )
@@ -2209,8 +2222,12 @@ export function ActivityWizardPage({ kind, mode }: { kind: ActivityKind; mode: W
                       <ExitBehaviorField
                         id="quiz-on-exit"
                         value={quizSettings.onExit}
+                        discardUsesAttempt={quizSettings.discardUsesAttempt}
                         disabled={readOnly}
                         onChange={(onExit) => setQuizSettings((prev) => ({ ...prev, onExit }))}
+                        onDiscardUsesAttemptChange={(discardUsesAttempt) =>
+                          setQuizSettings((prev) => ({ ...prev, discardUsesAttempt }))
+                        }
                       />
                       <div className="flex flex-col gap-3 p-3.5 sm:min-h-(--control-h) sm:flex-row sm:items-center sm:justify-between">
                         <div className="min-w-0">

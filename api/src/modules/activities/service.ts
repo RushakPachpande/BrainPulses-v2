@@ -116,6 +116,7 @@ function mapRound(r: Prisma.ActivityRoundGetPayload<{ include: typeof roundInclu
       questionLimit: settings.questionLimit,
       passRequired: settings.passRequired,
       onExit: settings.onExit,
+      discardUsesAttempt: settings.discardUsesAttempt,
     },
     imageFileId: r.imageFileId,
     bankIds: r.banks.map((b) => b.bankId),

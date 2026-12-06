@@ -16,7 +16,16 @@ import type {
   ParticipantActivityRound,
 } from '../services/types';
 
-function timerLine(onExit: 'keep_timer' | 'discard_attempt' | undefined, round: boolean): string {
+function timerLine(
+  onExit: 'keep_timer' | 'discard_attempt' | undefined,
+  discardUsesAttempt: boolean | undefined,
+  round: boolean,
+): string {
+  if (onExit === 'discard_attempt' && discardUsesAttempt === false) {
+    return round
+      ? 'If you exit or go back, your answers are discarded and this attempt is not used. Refreshing or closing the tab keeps the timer running.'
+      : 'If you exit or go back, your answers are discarded and this attempt is not used. Refreshing or closing the tab keeps the timer running.';
+  }
   if (onExit === 'discard_attempt') {
     return round
       ? 'If you exit or go back, this round attempt is discarded and counts as used. Refreshing or closing the tab keeps the timer running.'
@@ -27,19 +36,25 @@ function timerLine(onExit: 'keep_timer' | 'discard_attempt' | undefined, round: 
     : 'The timer starts when you press Start and keeps running if you leave.';
 }
 
-function overallGuidelines(onExit: 'keep_timer' | 'discard_attempt' | undefined): string[] {
+function overallGuidelines(
+  onExit: 'keep_timer' | 'discard_attempt' | undefined,
+  discardUsesAttempt: boolean | undefined,
+): string[] {
   return [
-    timerLine(onExit, false),
+    timerLine(onExit, discardUsesAttempt, false),
     'You can move between questions and change answers before you submit.',
     'Use Mark for review to come back to a question later.',
     'When time ends, your answers are submitted automatically.',
   ];
 }
 
-function roundGuidelines(onExit: 'keep_timer' | 'discard_attempt' | undefined): string[] {
+function roundGuidelines(
+  onExit: 'keep_timer' | 'discard_attempt' | undefined,
+  discardUsesAttempt: boolean | undefined,
+): string[] {
   return [
     'Rounds unlock one after another. Each round shows what opens the next.',
-    timerLine(onExit, true),
+    timerLine(onExit, discardUsesAttempt, true),
     'You can move between questions and change answers before you submit.',
     'Use Mark for review to come back to a question later.',
     'When time ends, your answers are submitted automatically.',
@@ -206,7 +221,7 @@ export function ActivityDetailPage({ kind }: { kind: ActivityKind }) {
               html={safeInstructionsHtml}
               hasInstructions={hasInstructions}
               label="Activity instructions"
-              defaults={overallGuidelines(item.onExit)}
+              defaults={overallGuidelines(item.onExit, item.discardUsesAttempt)}
             />
             {blocked ? (
               <p className="portal-note">
@@ -518,7 +533,7 @@ function RoundCard({
               html={hasInstructions ? sanitizeInstructionsHtml(instructionHtml) : ''}
               hasInstructions={hasInstructions}
               label={`${round.name} instructions`}
-              defaults={roundGuidelines(round.onExit)}
+              defaults={roundGuidelines(round.onExit, round.discardUsesAttempt)}
             />
             <button
               className={`ack ${acked ? 'on' : ''}`}
@@ -548,7 +563,7 @@ function InstructionsBody({
   html,
   hasInstructions,
   label,
-  defaults = overallGuidelines('keep_timer'),
+  defaults = overallGuidelines('keep_timer', true),
 }: {
   html: string;
   hasInstructions: boolean;

@@ -20,6 +20,8 @@ export type RoundBehaviourSettings = {
   /** When false, submitting this round opens the next one without a pass mark. */
   passRequired: boolean;
   onExit: OnExit;
+  /** When false, Exit or Back deletes the open attempt instead of counting it. */
+  discardUsesAttempt: boolean;
 };
 
 export type RoundSettings = RoundBehaviourSettings & {
@@ -46,6 +48,7 @@ export const defaultRoundBehaviour: RoundBehaviourSettings = {
   questionLimit: null,
   passRequired: true,
   onExit: 'keep_timer',
+  discardUsesAttempt: true,
 };
 
 export const defaultRoundSettings: RoundSettings = {
@@ -126,6 +129,7 @@ function parseBehaviour(raw: Record<string, unknown> | null | undefined): RoundB
     questionLimit: parseQuestionLimit(q.questionLimit),
     passRequired: typeof q.passRequired === 'boolean' ? q.passRequired : true,
     onExit: q.onExit === 'discard_attempt' ? 'discard_attempt' : 'keep_timer',
+    discardUsesAttempt: q.discardUsesAttempt === false ? false : true,
   };
 }
 
@@ -190,6 +194,7 @@ export function behaviourToJson(settings: RoundBehaviourSettings): Prisma.InputJ
     questionLimit: settings.questionLimit,
     passRequired: settings.passRequired,
     onExit: settings.onExit,
+    discardUsesAttempt: settings.discardUsesAttempt,
   };
 }
 
