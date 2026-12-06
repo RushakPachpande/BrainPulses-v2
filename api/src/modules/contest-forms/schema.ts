@@ -137,15 +137,17 @@ export const saveFormSchema = z
       }),
     emailEnabled: z.boolean().optional(),
     emailSubject: z.string().max(160).nullable().optional(),
-    emailBody: z.string().max(20000).nullable().optional(),
+    emailBody: z.string().max(200_000).nullable().optional(),
     emailAccountId: z.string().uuid().nullable().optional(),
+    /** When true on a saved form, allow changing sponsor/contest and clear quiz mapping. */
+    changeContest: z.boolean().optional(),
   })
   .strict();
 
 export const emailCopySchema = z
   .object({
     subject: z.string().max(160),
-    body: z.string().max(20000),
+    body: z.string().max(200_000),
     accountId: z.string().uuid().nullable().optional(),
   })
   .strict();
@@ -166,6 +168,54 @@ export const fieldImageParamSchema = slugParamSchema.extend({
 
 export const contestQuizzesQuerySchema = z.object({
   contestId: z.string().uuid(),
+});
+
+export const previewSessionSchema = z
+  .object({
+    contestName: z.string().max(200),
+    sponsorName: z.string().max(200),
+    welcomeMessage: z.string().max(300).nullable(),
+    showContestImage: z.boolean(),
+    showSponsorName: z.boolean(),
+    showRegistrationCloses: z.boolean(),
+    showSeatsLeft: z.boolean(),
+    contestImageFileId: z.string().uuid().nullable(),
+    sponsorImageFileId: z.string().uuid().nullable(),
+    closesAt: z.string().max(40).nullable(),
+    seats: z.number().int().min(1).max(100_000).nullable(),
+    registrationCount: z.number().int().min(0).max(100_000),
+    fields: z.array(fieldSchema).max(40),
+    thankYouEnabled: z.boolean(),
+    thankYouKind: z.enum(['template', 'custom', 'image']),
+    thankYouTitle: z.string().max(120).nullable(),
+    thankYouHtml: z.string().max(8000).nullable(),
+    thankYouImageFileId: z.string().uuid().nullable(),
+    thankYouShowNextSteps: z.boolean(),
+    thankYouShowQuizzes: z.boolean(),
+    thankYouButtonLabel: z.string().max(80).nullable(),
+    thankYouButtonUrl: z.string().max(500).nullable(),
+    quizzes: z
+      .array(
+        z.object({
+          id: z.string().min(1).max(80),
+          name: z.string().max(200),
+          kind: z.enum(['quiz', 'assessment']),
+        }),
+      )
+      .max(50),
+  })
+  .strict();
+
+export const previewTokenParamSchema = z.object({
+  token: z.string().min(16).max(80),
+});
+
+export const previewImageParamSchema = previewTokenParamSchema.extend({
+  which: z.enum(['contest', 'sponsor', 'thank-you']),
+});
+
+export const previewFieldImageParamSchema = previewTokenParamSchema.extend({
+  fieldId: z.string().min(1).max(80),
 });
 
 const answerValue = z.union([

@@ -52,6 +52,7 @@ const appRouter = createBrowserRouter(
   createRoutesFromElements(
     <Route>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/register/preview/:token" element={<RegisterPage preview />} />
       <Route path="/register/:slug" element={<RegisterPage />} />
       <Route element={<RequireAuth />}>
         <Route element={<LazyOutlet />}>

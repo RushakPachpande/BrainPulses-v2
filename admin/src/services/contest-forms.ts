@@ -44,6 +44,34 @@ export type SaveContestFormPayload = {
   emailSubject?: string | null;
   emailBody?: string | null;
   emailAccountId?: string | null;
+  /** Confirm changing sponsor/contest on a published form (clears quiz mapping). */
+  changeContest?: boolean;
+};
+
+export type ContestFormPreviewSessionInput = {
+  contestName: string;
+  sponsorName: string;
+  welcomeMessage: string | null;
+  showContestImage: boolean;
+  showSponsorName: boolean;
+  showRegistrationCloses: boolean;
+  showSeatsLeft: boolean;
+  contestImageFileId: string | null;
+  sponsorImageFileId: string | null;
+  closesAt: string | null;
+  seats: number | null;
+  registrationCount: number;
+  fields: ContestFormRecord['fields'];
+  thankYouEnabled: boolean;
+  thankYouKind: ContestFormRecord['thankYouKind'];
+  thankYouTitle: string | null;
+  thankYouHtml: string | null;
+  thankYouImageFileId: string | null;
+  thankYouShowNextSteps: boolean;
+  thankYouShowQuizzes: boolean;
+  thankYouButtonLabel: string | null;
+  thankYouButtonUrl: string | null;
+  quizzes: { id: string; name: string; kind: 'quiz' | 'assessment' }[];
 };
 
 export function getContestFormOverview(signal?: AbortSignal) {
@@ -127,6 +155,10 @@ export function previewContestEmail(
     `/api/contest-forms/${id}/email-preview`,
     body,
   );
+}
+
+export function createContestFormPreviewSession(body: ContestFormPreviewSessionInput) {
+  return apiPostData<{ token: string }>('/api/contest-forms/preview-session', body);
 }
 
 export function sendContestEmailTest(

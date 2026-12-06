@@ -68,7 +68,7 @@ function SelectContent({
         <SelectScrollUpButton />
         <SelectPrimitive.Viewport
           data-position={position}
-          className={cn(position === 'popper' && 'select-viewport-popper')}
+          className={cn('select-viewport', position === 'popper' && 'select-viewport-popper')}
         >
           {children}
         </SelectPrimitive.Viewport>

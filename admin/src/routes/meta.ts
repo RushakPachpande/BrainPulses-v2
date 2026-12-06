@@ -78,6 +78,11 @@ export const pageMeta: Record<string, PageMeta> = {
     title: 'Email accounts',
     description: 'Mailboxes BrainPulses can send registration emails from.',
   },
+  '/settings/templates': {
+    crumb: 'BrainPulses / Settings / Templates',
+    title: 'Email templates',
+    description: 'HTML email templates with variables for registration messages.',
+  },
   '/settings/design-system': {
     crumb: 'BrainPulses / Settings / Design System',
     title: 'Design System',

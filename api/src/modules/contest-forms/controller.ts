@@ -161,6 +161,57 @@ export async function publicGet(req: Request, res: Response, next: NextFunction)
   }
 }
 
+export async function createPreviewSession(req: Request, res: Response, next: NextFunction) {
+  try {
+    const actor = userActor(req);
+    const { createPreviewSession: create } = await import('./preview-session.js');
+    const data = await create(actor.organizationId, req.body);
+    res.status(201).json({ data });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function publicPreviewGet(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { publicPreviewForm } = await import('./preview-session.js');
+    const data = await publicPreviewForm(req.params.token as string);
+    res.json({ data });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function publicPreviewImage(req: Request, res: Response, next: NextFunction) {
+  try {
+    const which = req.params.which;
+    if (which !== 'contest' && which !== 'sponsor' && which !== 'thank-you') {
+      throw notFound('Image not found.');
+    }
+    const { publicPreviewImage: load } = await import('./preview-session.js');
+    const { file, buffer } = await load(req.params.token as string, which);
+    res.setHeader('Content-Type', file.mimeType);
+    res.setHeader('Content-Disposition', 'inline');
+    res.setHeader('Cache-Control', 'no-store');
+    res.send(buffer);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function publicPreviewFieldImage(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { publicPreviewFieldImage: load } = await import('./preview-session.js');
+    const { file, buffer } = await load(req.params.token as string, req.params.fieldId as string);
+    res.setHeader('Content-Type', file.mimeType);
+    res.setHeader('Content-Disposition', 'inline');
+    res.setHeader('Cache-Control', 'no-store');
+    res.send(buffer);
+  } catch (err) {
+    next(err);
+  }
+}
+
 export async function publicImage(req: Request, res: Response, next: NextFunction) {
   try {
     const which = req.params.which;

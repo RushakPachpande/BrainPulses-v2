@@ -1,8 +1,10 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { EmailBodyEditor } from '@/components/email-body-editor';
+import { insertVariableAtInput } from '@/lib/insert-at-caret';
 import { showStoredEmailImages } from '@/components/email-body-images';
+import { VariableInsertMenu } from '@/components/variable-insert-menu';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Field, FieldLabel } from '@/components/ui/field';
@@ -17,12 +19,16 @@ import {
 import { Switch } from '@/components/ui/switch';
 import { useAuth } from '@/contexts/auth-context';
 import { ApiError } from '@/lib/api-client';
+import type { FormField } from '@/lib/contest-form';
+import { variableGroupsForFields } from '@/lib/email-variables';
 import { adminQueryKeys } from '@/lib/query-keys';
 import { useOrgId } from '@/hooks/use-org-id';
 import { listEmailAccounts } from '@/services/email-accounts';
+import { listEmailTemplates } from '@/services/email-templates';
 import { previewContestEmail, sendContestEmailTest } from '@/services/contest-forms';
 
 const NONE = '__default__';
+const NO_TEMPLATE = '__none__';
 
 export function RegistrationEmailCard({
   formId,
@@ -30,6 +36,7 @@ export function RegistrationEmailCard({
   subject,
   body,
   accountId,
+  fields = [],
   onChange,
 }: {
   formId?: string;
@@ -37,6 +44,7 @@ export function RegistrationEmailCard({
   subject: string;
   body: string;
   accountId: string | null;
+  fields?: FormField[];
   onChange: (next: {
     emailEnabled?: boolean;
     emailSubject?: string;
@@ -47,8 +55,10 @@ export function RegistrationEmailCard({
   const auth = useAuth();
   const orgId = useOrgId();
   const testToId = useId();
+  const subjectRef = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const previewRef = useRef<HTMLDivElement>(null);
+  const iframeRef = useRef<HTMLIFrameElement>(null);
   const [busy, setBusy] = useState(false);
   const [testTo, setTestTo] = useState(() =>
     auth.status === 'authenticated' ? auth.user.email : '',
@@ -58,10 +68,22 @@ export function RegistrationEmailCard({
     queryFn: ({ signal }) => listEmailAccounts(signal),
     enabled: Boolean(orgId),
   });
+  const templates = useQuery({
+    queryKey: adminQueryKeys.emailTemplates(orgId),
+    queryFn: ({ signal }) => listEmailTemplates(signal),
+    enabled: Boolean(orgId),
+  });
+  const groups = useMemo(() => variableGroupsForFields(fields), [fields]);
+  const designed = /<style\b/i.test(body) || /<!DOCTYPE/i.test(body) || /<html\b/i.test(body);
 
   useEffect(() => {
     if (previewRef.current) showStoredEmailImages(previewRef.current);
   }, [preview]);
+
+  useEffect(() => {
+    if (!iframeRef.current || !preview || !designed) return;
+    iframeRef.current.srcdoc = preview;
+  }, [designed, preview]);
 
   async function onPreview() {
     if (!formId) {
@@ -139,9 +161,49 @@ export function RegistrationEmailCard({
             </SelectContent>
           </Select>
         </Field>
+        {(templates.data?.length ?? 0) > 0 ? (
+          <Field>
+            <FieldLabel>Apply template</FieldLabel>
+            <Select
+              value={NO_TEMPLATE}
+              onValueChange={(value) => {
+                if (value === NO_TEMPLATE) return;
+                const chosen = templates.data?.find((item) => item.id === value);
+                if (!chosen) return;
+                onChange({ emailBody: chosen.html });
+                toast.success(`Copied “${chosen.name}” into this email.`);
+              }}
+            >
+              <SelectTrigger aria-label="Apply template">
+                <SelectValue placeholder="Copy from library" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={NO_TEMPLATE}>Copy from library…</SelectItem>
+                {(templates.data ?? []).map((template) => (
+                  <SelectItem key={template.id} value={template.id}>
+                    {template.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
+        ) : null}
         <Field>
-          <FieldLabel htmlFor="registration-email-subject">Subject</FieldLabel>
+          <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+            <FieldLabel htmlFor="registration-email-subject" className="mb-0">
+              Subject
+            </FieldLabel>
+            <VariableInsertMenu
+              groups={groups}
+              onInsert={(token) =>
+                insertVariableAtInput(subjectRef.current, token, subject, (next) =>
+                  onChange({ emailSubject: next }),
+                )
+              }
+            />
+          </div>
           <Input
+            ref={subjectRef}
             id="registration-email-subject"
             value={subject}
             maxLength={160}
@@ -150,7 +212,11 @@ export function RegistrationEmailCard({
         </Field>
         <Field>
           <FieldLabel>Body</FieldLabel>
-          <EmailBodyEditor value={body} onChange={(html) => onChange({ emailBody: html })} />
+          <EmailBodyEditor
+            value={body}
+            fields={fields}
+            onChange={(html) => onChange({ emailBody: html })}
+          />
         </Field>
         <Field>
           <FieldLabel htmlFor={testToId}>Send test to</FieldLabel>
@@ -177,11 +243,21 @@ export function RegistrationEmailCard({
           </Button>
         </div>
         {preview ? (
-          <div
-            ref={previewRef}
-            className="rounded-lg border border-border bg-card p-4 text-sm"
-            dangerouslySetInnerHTML={{ __html: preview }}
-          />
+          designed ? (
+            <iframe
+              ref={iframeRef}
+              title="Email preview"
+              sandbox=""
+              className="h-80 w-full rounded-lg border border-border bg-white"
+              srcDoc={preview}
+            />
+          ) : (
+            <div
+              ref={previewRef}
+              className="rounded-lg border border-border bg-card p-4 text-sm"
+              dangerouslySetInnerHTML={{ __html: preview }}
+            />
+          )
         ) : null}
       </CardContent>
     </Card>

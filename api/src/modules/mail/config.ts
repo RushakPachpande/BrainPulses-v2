@@ -37,6 +37,10 @@ export function participantLoginUrl(): string {
   return new URL('/login', env.PARTICIPANT_APP_URL.replace(/\/$/, '') + '/').toString();
 }
 
+export function participantQuizUrl(): string {
+  return new URL('/quizzes', env.PARTICIPANT_APP_URL.replace(/\/$/, '') + '/').toString();
+}
+
 export function hashState(state: string): string {
   return createHash('sha256').update(state).digest('hex');
 }

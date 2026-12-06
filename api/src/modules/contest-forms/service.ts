@@ -33,7 +33,7 @@ import {
   validateAnswers,
   validateForm,
 } from './rules.js';
-import { assertKnownPlaceholders } from '../mail/placeholders.js';
+import { answerFieldKeys, assertKnownPlaceholders } from '../mail/placeholders.js';
 import { sanitizeEmailHtml } from '../mail/html.js';
 import {
   queueRegistrationEmail,
@@ -272,7 +272,7 @@ async function replaceQuizzes(
   return remove;
 }
 
-function dataFromInput(input: SaveFormInput, status: 'draft' | 'saved') {
+function dataFromInput(input: SaveFormInput, status: 'draft' | 'saved', allowedExtra: readonly string[] = []) {
   return {
     ...(input.sponsorId !== undefined ? { sponsorId: input.sponsorId } : {}),
     ...(input.contestId !== undefined ? { contestId: input.contestId } : {}),
@@ -329,7 +329,9 @@ function dataFromInput(input: SaveFormInput, status: 'draft' | 'saved') {
       : {}),
     ...(input.emailEnabled !== undefined ? { emailEnabled: input.emailEnabled } : {}),
     ...(input.emailSubject !== undefined ? { emailSubject: blankToNull(input.emailSubject) } : {}),
-    ...(input.emailBody !== undefined ? { emailBody: storedEmailHtml(input.emailBody) } : {}),
+    ...(input.emailBody !== undefined
+      ? { emailBody: storedEmailHtml(input.emailBody, allowedExtra) }
+      : {}),
     ...(input.emailAccountId !== undefined ? { emailAccountId: input.emailAccountId } : {}),
     status,
   };
@@ -346,21 +348,26 @@ function storedThankYouHtml(value: string | null | undefined) {
   return clean || null;
 }
 
-function storedEmailHtml(value: string | null | undefined) {
+function storedEmailHtml(value: string | null | undefined, allowedExtra: readonly string[] = []) {
   if (!value?.trim()) return null;
-  const message = assertKnownPlaceholders('', value);
+  const message = assertKnownPlaceholders('', value, allowedExtra);
   if (message) throw badRequest(message, { emailBody: message });
   const clean = sanitizeEmailHtml(value);
   return clean || null;
 }
 
-function assertEmailCopy(input: SaveFormInput) {
-  const subjectMessage = assertKnownPlaceholders(input.emailSubject ?? '', input.emailBody ?? '');
+function assertEmailCopy(input: SaveFormInput, fields: FormField[]) {
+  const allowed = answerFieldKeys(fields);
+  const subjectMessage = assertKnownPlaceholders(
+    input.emailSubject ?? '',
+    input.emailBody ?? '',
+    allowed,
+  );
   if (subjectMessage) throw badRequest(subjectMessage, { emailSubject: subjectMessage });
   for (const rule of input.rules ?? []) {
     const email = rule.email;
     if (!email) continue;
-    const message = assertKnownPlaceholders(email.subject ?? '', email.body ?? '');
+    const message = assertKnownPlaceholders(email.subject ?? '', email.body ?? '', allowed);
     if (message) throw badRequest(message, { rules: message });
     if (email.body) email.body = sanitizeEmailHtml(email.body);
   }
@@ -575,23 +582,25 @@ export async function listContestQuizzes(organizationId: string, contestId: stri
 
 export async function createForm(organizationId: string, userId: string, input: SaveFormInput) {
   const domains = normalizeDomains(input.allowedDomains);
-  const payload = { ...input, allowedDomains: domains ?? input.allowedDomains };
+  const fields = input.fields ?? defaultFields();
+  const payload = { ...input, allowedDomains: domains ?? input.allowedDomains, fields };
   assertIssues(validateForm(payload));
-  assertEmailCopy(payload);
+  assertEmailCopy(payload, fields);
   if (input.mode === 'step1') {
-    assertIssues(ruleReferenceIssues(payload.fields ?? [], input.rules ?? []));
+    assertIssues(ruleReferenceIssues(fields, input.rules ?? []));
   }
   await assertThankYouImage(organizationId, input.thankYouImageFileId);
-  await assertFieldImages(organizationId, payload.fields ?? []);
+  await assertFieldImages(organizationId, fields);
   const contest = await assertSponsorContest(organizationId, input.sponsorId, input.contestId);
   const status = input.mode === 'save' ? 'saved' : 'draft';
   const slug =
     status === 'saved' && contest ? await uniqueSlug(slugifyContest(contest.name)) : null;
+  const allowed = answerFieldKeys(fields);
   const row = await prisma.contestRegistrationForm.create({
     data: {
       organizationId,
-      ...dataFromInput({ ...payload, fields: input.fields ?? defaultFields() }, status),
-      fields: input.fields ?? defaultFields(),
+      ...dataFromInput(payload, status, allowed),
+      fields,
       slug,
       createdByUserId: userId,
       updatedByUserId: userId,
@@ -625,15 +634,42 @@ export async function updateForm(
   input: SaveFormInput,
 ) {
   const existing = await loadForm(organizationId, id);
-  const sponsorId = existing.status === 'saved' ? existing.sponsorId : input.sponsorId;
-  const contestId = existing.status === 'saved' ? existing.contestId : input.contestId;
+  const changeContest = input.changeContest === true;
+  const nextSponsorId = input.sponsorId !== undefined ? input.sponsorId : existing.sponsorId;
+  const nextContestId = input.contestId !== undefined ? input.contestId : existing.contestId;
+  const idsDiffer =
+    nextSponsorId !== existing.sponsorId || nextContestId !== existing.contestId;
+  // Drafts may change freely. Saved forms need an explicit changeContest flag.
+  const contestChanging =
+    idsDiffer && (existing.status !== 'saved' || changeContest);
+  if (idsDiffer && existing.status === 'saved' && !changeContest) {
+    // Ignore attempted id changes on published forms unless the admin confirmed.
+  }
+  const sponsorId =
+    existing.status === 'saved' && !contestChanging ? existing.sponsorId : nextSponsorId;
+  const contestId =
+    existing.status === 'saved' && !contestChanging ? existing.contestId : nextContestId;
   const domains = normalizeDomains(input.allowedDomains);
+  const clearedRules = contestChanging
+    ? normalizeRules(input.rules ?? existing.rules).map((rule) => ({
+        ...rule,
+        activityIds: [],
+      }))
+    : undefined;
   const payload: SaveFormInput = {
     ...input,
     sponsorId,
     contestId,
     allowedDomains: domains ?? input.allowedDomains,
     fields: input.fields ?? asFields(existing.fields),
+    ...(contestChanging
+      ? {
+          quizIds: [],
+          fallbackActivityIds: [],
+          rules: clearedRules,
+          assignmentMode: input.assignmentMode ?? existing.assignmentMode,
+        }
+      : {}),
   };
   await assertThankYouImage(organizationId, input.thankYouImageFileId);
   assertIssues(
@@ -653,7 +689,7 @@ export async function updateForm(
       rules: payload.rules ?? normalizeRules(existing.rules),
     }),
   );
-  assertEmailCopy(payload);
+  assertEmailCopy(payload, payload.fields ?? []);
   if (input.mode !== 'draft') {
     // A field or option used by a rule can't be removed while the rule uses it.
     assertIssues(
@@ -664,13 +700,14 @@ export async function updateForm(
   const contest = await assertSponsorContest(organizationId, sponsorId, contestId, id);
   const status = input.mode === 'save' ? 'saved' : existing.status;
   let slug = existing.slug;
-  if (status === 'saved' && !slug && contest) {
+  if (status === 'saved' && contest && (contestChanging || !slug)) {
     slug = await uniqueSlug(slugifyContest(contest.name), id);
   }
+  const allowed = answerFieldKeys(payload.fields ?? []);
   await prisma.contestRegistrationForm.update({
     where: { id },
     data: {
-      ...dataFromInput(payload, status),
+      ...dataFromInput(payload, status, allowed),
       sponsorId,
       contestId,
       slug,
@@ -681,7 +718,7 @@ export async function updateForm(
   const removed = await replaceQuizzes(
     organizationId,
     id,
-    activityListFromInput(input, assignmentOf(existing)),
+    contestChanging ? [] : activityListFromInput(input, assignmentOf(existing)),
     contestId ?? null,
     new Date(),
   );

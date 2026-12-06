@@ -201,6 +201,10 @@ body.dk2 .login-screen {
   min-width: 12rem;
 }
 
+.select-viewport {
+  padding: 8px;
+}
+
 .select-item {
   position: relative;
   display: flex;

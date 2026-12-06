@@ -189,6 +189,7 @@ model Organization {
   contestFormQuizzes       ContestFormQuiz[]
   contestFormSubmissions   ContestFormSubmission[]
   emailAccounts            EmailAccount[]
+  emailTemplates           EmailTemplate[]
   emailOAuthStates         EmailOAuthState[]
   contestEmailLogs         ContestEmailLog[]
 
@@ -841,6 +842,21 @@ model EmailAccount {
 
   @@index([organizationId, createdAt])
   @@map("email_accounts")
+}
+
+/** Org-level HTML email library. Copied into a form when applied; not linked live. */
+model EmailTemplate {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  name           String   @db.VarChar(120)
+  html           String   @db.Text
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, updatedAt])
+  @@map("email_templates")
 }
 
 model EmailOAuthState {

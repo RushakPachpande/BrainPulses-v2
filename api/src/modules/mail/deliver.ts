@@ -13,9 +13,14 @@ import {
   type FormField,
 } from '../contest-forms/rules.js';
 import { deliverMessage } from './accounts.js';
-import { participantLoginUrl } from './config.js';
+import { participantLoginUrl, participantQuizUrl } from './config.js';
 import { emailHtmlText, sanitizeEmailHtml } from './html.js';
-import { fillPlaceholders, SAMPLE_PLACEHOLDERS, type PlaceholderValues } from './placeholders.js';
+import {
+  fillPlaceholders,
+  SAMPLE_PLACEHOLDERS,
+  valuesFromAnswers,
+  type PlaceholderValues,
+} from './placeholders.js';
 import { RetryableMailError } from './oauth.js';
 import { imageIdsIn, type OutboundImage } from './send.js';
 
@@ -295,19 +300,35 @@ export async function deliverRegistrationEmail(logId: string, organizationId: st
     where: { organizationId, participantId: log.submission.participantId, status: 'assigned' },
     select: { activity: { select: { name: true } } },
   });
+  const formMeta = await prisma.contestRegistrationForm.findFirst({
+    where: { id: log.formId, organizationId },
+    select: {
+      contest: { select: { name: true } },
+      sponsor: { select: { name: true } },
+    },
+  });
+  const contestName = formMeta?.contest?.name || 'your contest';
+  const answerValues = valuesFromAnswers(fields, answers);
   const values: PlaceholderValues = {
+    ...answerValues,
     name: person.name || log.submission.participant.name,
     first_name: person.first || log.submission.participant.firstName || person.name,
+    last_name:
+      answerValues.last_name ||
+      (log.submission.participant.name || '')
+        .replace(person.first, '')
+        .trim() ||
+      '',
+    email: email,
+    mobile: log.submission.mobile?.trim() || log.submission.participant.phone?.trim() || '',
     registration_id: log.submission.participant.code,
     login_link: participantLoginUrl(),
+    quiz_link: participantQuizUrl(),
     quiz_names: activities.map((row) => row.activity.name).join(', '),
-    form_name: log.form.contestId ? '' : '',
+    form_name: contestName,
+    contest_name: contestName,
+    sponsor_name: formMeta?.sponsor?.name || '',
   };
-  const contest = await prisma.contestRegistrationForm.findFirst({
-    where: { id: log.formId, organizationId },
-    select: { contest: { select: { name: true } } },
-  });
-  values.form_name = contest?.contest?.name || 'your contest';
 
   const rendered = renderEmail(chosen, values);
   const images = await loadImages(organizationId, rendered.html);
@@ -376,13 +397,28 @@ export async function previewRegistrationCopy(
 ) {
   const form = await prisma.contestRegistrationForm.findFirst({
     where: { organizationId, id: formId },
-    select: { contest: { select: { name: true } } },
+    select: {
+      fields: true,
+      contest: { select: { name: true } },
+      sponsor: { select: { name: true } },
+    },
   });
   if (!form) throw notFound('Registration form not found.');
+  const fields = (Array.isArray(form.fields) ? form.fields : []) as FormField[];
+  const sampleAnswers: PlaceholderValues = {};
+  for (const field of fields) {
+    if (field.deleted) continue;
+    sampleAnswers[field.key] = field.label || field.key;
+  }
+  const contestName = form.contest?.name || SAMPLE_PLACEHOLDERS.contest_name;
   return renderEmail(input, {
     ...SAMPLE_PLACEHOLDERS,
-    form_name: form.contest?.name || SAMPLE_PLACEHOLDERS.form_name,
+    ...sampleAnswers,
+    form_name: contestName,
+    contest_name: contestName,
+    sponsor_name: form.sponsor?.name || SAMPLE_PLACEHOLDERS.sponsor_name,
     login_link: participantLoginUrl(),
+    quiz_link: participantQuizUrl(),
   });
 }
 

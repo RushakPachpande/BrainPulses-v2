@@ -401,21 +401,33 @@ export function participantOriginFromAdminHost(hostname: string, protocol: strin
   return `${protocol}//participant.${hostname.slice('admin.'.length)}`;
 }
 
-export function registrationUrl(slug: string) {
+export function participantAppOrigin() {
   const configured = import.meta.env.VITE_PARTICIPANT_ORIGIN?.trim().replace(/\/$/, '');
-  if (configured) return `${configured}/register/${slug}`;
+  if (configured) return configured;
   if (typeof window !== 'undefined') {
     const { hostname, protocol, origin } = window.location;
     if (isLocalHost(hostname)) {
       const url = new URL(origin);
       const participantPort = import.meta.env.VITE_PARTICIPANT_DEV_PORT?.trim() || '5174';
       url.port = participantPort;
-      return `${url.origin}/register/${slug}`;
+      return url.origin;
     }
     const sibling = participantOriginFromAdminHost(hostname, protocol);
-    if (sibling) return `${sibling}/register/${slug}`;
+    if (sibling) return sibling;
   }
+  return '';
+}
+
+export function registrationUrl(slug: string) {
+  const origin = participantAppOrigin();
+  if (origin) return `${origin}/register/${slug}`;
   return `/register/${slug}`;
+}
+
+export function registrationPreviewUrl(token: string) {
+  const origin = participantAppOrigin();
+  if (origin) return `${origin}/register/preview/${token}`;
+  return `/register/preview/${token}`;
 }
 
 export function cleanDomain(raw: string): string | null {

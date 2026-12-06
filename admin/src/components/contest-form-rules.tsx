@@ -645,6 +645,7 @@ function RuleRow({
             />
             <EmailBodyEditor
               value={rule.email.body ?? ''}
+              fields={fields}
               onChange={(html) => onChange({ ...rule, email: { ...rule.email!, body: html } })}
             />
           </div>

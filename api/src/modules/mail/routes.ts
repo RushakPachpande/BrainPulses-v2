@@ -14,14 +14,18 @@ import {
   verifyActingUserPassword,
 } from '../../lib/verify-acting-password.js';
 import * as accounts from './accounts.js';
+import * as templates from './templates.js';
 import {
   accountBodySchema,
   accountTestSchema,
   accountUpdateSchema,
   idParamSchema,
+  templateBodySchema,
+  templateUpdateSchema,
 } from './schema.js';
 
 export const emailAccountsRouter = Router();
+export const emailTemplatesRouter = Router();
 
 emailAccountsRouter.get(
   '/oauth/callback',
@@ -133,6 +137,86 @@ emailAccountsRouter.post(
         actor.organizationId,
         req.params.id as string,
         req.body.to as string,
+      );
+      res.json({ data });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+emailTemplatesRouter.use(requireAuth, requireUser, withTenantContext);
+
+emailTemplatesRouter.get('/', requireOrgAccess('full'), async (req, res, next) => {
+  try {
+    const actor = userActor(req);
+    res.json({ data: await templates.listTemplates(actor.organizationId) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+emailTemplatesRouter.get(
+  '/:id',
+  requireOrgAccess('full'),
+  validate({ params: idParamSchema }),
+  async (req, res, next) => {
+    try {
+      const actor = userActor(req);
+      res.json({ data: await templates.getTemplate(actor.organizationId, req.params.id as string) });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+emailTemplatesRouter.post(
+  '/',
+  requireOrgAccess('full'),
+  validate({ body: templateBodySchema }),
+  async (req, res, next) => {
+    try {
+      const actor = userActor(req);
+      const data = await templates.createTemplate(actor.organizationId, actor.userId, req.body);
+      res.status(201).json({ data });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+emailTemplatesRouter.put(
+  '/:id',
+  requireOrgAccess('full'),
+  validate({ params: idParamSchema, body: templateUpdateSchema }),
+  async (req, res, next) => {
+    try {
+      const actor = userActor(req);
+      const data = await templates.updateTemplate(
+        actor.organizationId,
+        actor.userId,
+        req.params.id as string,
+        req.body,
+      );
+      res.json({ data });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+emailTemplatesRouter.delete(
+  '/:id',
+  requireOrgAccess('full'),
+  validate({ params: idParamSchema, body: confirmPasswordSchema }),
+  async (req, res, next) => {
+    try {
+      const actor = userActor(req);
+      await verifyActingUserPassword(actor.userId, req.body.password as string);
+      const data = await templates.deleteTemplate(
+        actor.organizationId,
+        actor.userId,
+        req.params.id as string,
       );
       res.json({ data });
     } catch (err) {

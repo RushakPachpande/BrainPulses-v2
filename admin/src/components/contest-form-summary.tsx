@@ -33,7 +33,7 @@ export function ContestFormSummary({
   contestName: string;
   /** The contest's quizzes and assessments, to name the ones rules point at. */
   activities: ContestFormQuiz[];
-  onEdit?: (step: 1 | 2) => void;
+  onEdit?: (step: 1 | 2 | 3 | 4) => void;
 }) {
   const fields = form.fields.filter((field) => !field.deleted);
   const answerFields = fields.filter((field) => !isContentType(field.type));
@@ -154,7 +154,7 @@ export function ContestFormSummary({
       <Section
         icon={ShieldCheckIcon}
         title="Who can register and Registration ID"
-        onEdit={onEdit && (() => onEdit(2))}
+        onEdit={onEdit && (() => onEdit(3))}
       >
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           <Fact

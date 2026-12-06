@@ -8,13 +8,9 @@ import {
   CircleCheckIcon,
   CircleXIcon,
   EyeIcon,
-  MonitorIcon,
-  MoonIcon,
   PlusIcon,
   SaveIcon,
   SendIcon,
-  SmartphoneIcon,
-  SunIcon,
   TriangleAlertIcon,
   UnlockIcon,
 } from 'lucide-react';
@@ -43,6 +39,13 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { PageHeaderActions } from '@/contexts/page-header';
 import { useOrgId } from '@/hooks/use-org-id';
@@ -57,6 +60,7 @@ import {
   formActivityIds,
   normalizeFields,
   normalizeRule,
+  registrationPreviewUrl,
   validateBuilder,
   type ContestFormQuiz,
   type ContestFormRecord,
@@ -68,7 +72,9 @@ import { getContests, getSponsors } from '@/services';
 import {
   confirmContestFormPassword,
   createContestForm,
+  createContestFormPreviewSession,
   getContestForm,
+  getContestFormOverview,
   getContestQuizzes,
   regenerateContestFormLink,
   updateContestForm,
@@ -76,12 +82,13 @@ import {
 } from '@/services/contest-forms';
 
 type Draft = ReturnType<typeof emptyDraft> & { id?: string };
-type Step = 1 | 2 | 3;
+type Step = 1 | 2 | 3 | 4;
 
 const STEPS: { n: Step; title: string; sub: string }[] = [
   { n: 1, title: 'Build Registration Form', sub: 'Create and design the registration form' },
   { n: 2, title: 'Contest & Quiz Mapping', sub: 'Assign quizzes based on registration responses' },
-  { n: 3, title: 'Review & Publish', sub: 'Verify details and publish' },
+  { n: 3, title: 'Registration Rules', sub: 'Email, who can register, and Registration IDs' },
+  { n: 4, title: 'Review & Publish', sub: 'Verify details and publish' },
 ];
 const STEP_TEXT: Record<Step, [string, string]> = {
   1: [
@@ -92,9 +99,14 @@ const STEP_TEXT: Record<Step, [string, string]> = {
     'Contest & Quiz Mapping',
     'Choose how quizzes and assessments will be assigned to participants.',
   ],
-  3: ['Review & Publish Registration Form', 'Check the details, then publish to get the link.'],
+  3: [
+    'Registration Rules',
+    'Set the registration email, who can register, and how Registration IDs work.',
+  ],
+  4: ['Review & Publish Registration Form', 'Check the details, then publish to get the link.'],
 };
-const STEP2_ISSUES = ['rules', 'allowedDomains', 'domainMessage'];
+const STEP2_ISSUES = ['rules'];
+const STEP3_ISSUES = ['allowedDomains', 'domainMessage', 'emailSubject', 'emailBody'];
 
 export function ContestFormWizardPage({ mode }: { mode: 'create' | 'edit' }) {
   const { formId = '' } = useParams();
@@ -117,8 +129,8 @@ export function ContestFormWizardPage({ mode }: { mode: 'create' | 'edit' }) {
   const [password, setPassword] = useState<null | 'edit' | 'core'>(null);
   const [passwordError, setPasswordError] = useState('');
   const [passwordBusy, setPasswordBusy] = useState(false);
-  const [preview, setPreview] = useState(false);
   const [justPublished, setJustPublished] = useState(false);
+  const [contestEditor, setContestEditor] = useState(false);
   const editing = mode === 'edit';
 
   const sponsors = useQuery({
@@ -194,14 +206,58 @@ export function ContestFormWizardPage({ mode }: { mode: 'create' | 'edit' }) {
   function showIssues(found: FieldIssue[]) {
     setIssues(found);
     const first = found[0]!;
-    const target: Step =
-      STEP2_ISSUES.includes(first.field) || first.field.startsWith('rule:') ? 2 : 1;
+    let target: Step = 1;
+    if (STEP2_ISSUES.includes(first.field) || first.field.startsWith('rule:')) target = 2;
+    else if (STEP3_ISSUES.includes(first.field)) target = 3;
     setStep(target);
     window.setTimeout(() => {
       document.querySelector(`[data-field="${CSS.escape(first.field)}"]`)?.scrollIntoView({
         block: 'center',
       });
     }, 50);
+  }
+
+  async function openLivePreview() {
+    setBusy(true);
+    try {
+      const { token } = await createContestFormPreviewSession({
+        contestName,
+        sponsorName,
+        welcomeMessage: draft.welcomeMessage,
+        showContestImage: draft.showContestImage,
+        showSponsorName: draft.showSponsorName,
+        showRegistrationCloses: draft.showRegistrationCloses,
+        showSeatsLeft: draft.showSeatsLeft,
+        contestImageFileId: contestImage,
+        sponsorImageFileId: draft.sponsorImageFileId,
+        closesAt: draft.closesAt,
+        seats: draft.seats == null || Number.isNaN(draft.seats) ? null : draft.seats,
+        registrationCount: draft.registrationCount ?? 0,
+        fields: draft.fields,
+        thankYouEnabled: draft.thankYouEnabled,
+        thankYouKind: draft.thankYouKind,
+        thankYouTitle: draft.thankYouTitle || null,
+        thankYouHtml: draft.thankYouHtml || null,
+        thankYouImageFileId: draft.thankYouImageFileId,
+        thankYouShowNextSteps: draft.thankYouShowNextSteps,
+        thankYouShowQuizzes: draft.thankYouShowQuizzes,
+        thankYouButtonLabel: draft.thankYouButtonLabel || null,
+        thankYouButtonUrl: draft.thankYouButtonUrl || null,
+        quizzes: used
+          .filter((quiz) => quiz.kind === 'quiz' || quiz.kind === 'assessment')
+          .map((quiz) => ({
+            id: quiz.id,
+            name: quiz.name,
+            kind: (quiz.kind ?? 'quiz') as 'quiz' | 'assessment',
+          })),
+      });
+      const url = registrationPreviewUrl(token);
+      window.open(url, '_blank', 'noopener,noreferrer');
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : 'Could not open the preview.');
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function persist(saveMode: 'draft' | 'step1' | 'save') {
@@ -294,6 +350,54 @@ export function ContestFormWizardPage({ mode }: { mode: 'create' | 'edit' }) {
   async function onSaveDraft() {
     const result = await persist(published ? 'save' : 'draft');
     if (result) toast.success(published ? 'Changes saved.' : 'Draft saved');
+  }
+
+  async function applyContestChange(next: { sponsorId: string; contestId: string }) {
+    if (next.contestId === draft.contestId && next.sponsorId === draft.sponsorId) {
+      setContestEditor(false);
+      return;
+    }
+    const payload: SaveContestFormPayload = {
+      mode: published ? 'save' : 'draft',
+      sponsorId: next.sponsorId,
+      contestId: next.contestId,
+      changeContest: true,
+      quizIds: [],
+      fallbackActivityIds: [],
+      rules: draft.rules.map((rule) => ({ ...rule, activityIds: [] })),
+      fields: draft.fields,
+      assignmentMode: draft.assignmentMode,
+    };
+    setBusy(true);
+    try {
+      const result = draft.id
+        ? await updateContestForm(draft.id, payload)
+        : await createContestForm({
+            ...payload,
+            mode: 'draft',
+            opensAt: draft.opensAt,
+            closesAt: draft.closesAt,
+            seats: draft.seats,
+            welcomeMessage: draft.welcomeMessage,
+            showContestImage: draft.showContestImage,
+            showSponsorName: draft.showSponsorName,
+            showRegistrationCloses: draft.showRegistrationCloses,
+            showSeatsLeft: draft.showSeatsLeft,
+          });
+      const mapped = recordToDraft(result);
+      setDraft(mapped);
+      setSaved(mapped);
+      setContestEditor(false);
+      toast.success('Contest updated. Map quizzes again before publishing.');
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'contest-forms'] });
+      void queryClient.invalidateQueries({
+        queryKey: ['admin', 'contest-quizzes', next.contestId],
+      });
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : 'Could not change the contest.');
+    } finally {
+      setBusy(false);
+    }
   }
 
   function mappingChanged() {
@@ -477,13 +581,22 @@ export function ContestFormWizardPage({ mode }: { mode: 'create' | 'edit' }) {
               <SaveIcon data-icon="inline-start" />
               {published ? 'Save' : 'Save draft'}
             </Button>
-            <Button type="button" variant="outline" onClick={() => setPreview(true)}>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={() => void openLivePreview()}
+            >
               <EyeIcon data-icon="inline-start" />
               Preview
             </Button>
-            {step < 3 ? (
+            {step < 4 ? (
               <Button type="button" disabled={busy} onClick={() => void goTo((step + 1) as Step)}>
-                {step === 1 ? 'Continue to Mapping' : 'Review & Publish'}
+                {step === 1
+                  ? 'Continue to Mapping'
+                  : step === 2
+                    ? 'Continue to Rules'
+                    : 'Review & Publish'}
                 <ArrowRightIcon data-icon="inline-end" />
               </Button>
             ) : null}
@@ -494,12 +607,12 @@ export function ContestFormWizardPage({ mode }: { mode: 'create' | 'edit' }) {
       {editing && published ? (
         <Note tone="info" icon={UnlockIcon}>
           You're editing a published form. Changes go live when you press <b>Save changes</b> in
-          Step 3. The sponsor and contest can't change.
+          Step 4. Changing the contest clears quiz mapping for new registrations.
         </Note>
       ) : null}
 
       <nav aria-label="Steps" className="rounded-xl border border-border bg-card p-2">
-        <ol className="grid gap-1 sm:grid-cols-3">
+        <ol className="grid gap-1 sm:grid-cols-2 lg:grid-cols-4">
           {STEPS.map((item) => {
             const current = item.n === step;
             const done = item.n < step || justPublished;
@@ -579,19 +692,23 @@ export function ContestFormWizardPage({ mode }: { mode: 'create' | 'edit' }) {
       {step === 2 ? (
         <div className="flex flex-col gap-4">
           <Card>
-            <CardHeader>
-              <CardTitle>Contest</CardTitle>
-              <CardDescription>
-                Chosen when you started this form.{' '}
-                {published
-                  ? "It can't change after publishing."
-                  : 'To change it, go back to Registration Forms and start a new form.'}
-              </CardDescription>
+            <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <div>
+                <CardTitle>Contest</CardTitle>
+                <CardDescription>
+                  Quizzes and assessments come from this contest. Changing it clears the mapping
+                  below.
+                </CardDescription>
+              </div>
+              <Button type="button" variant="outline" onClick={() => setContestEditor(true)}>
+                Change contest
+              </Button>
             </CardHeader>
             <CardContent>
-              <p className="text-lg font-semibold">{contestName}</p>
+              <p className="text-lg font-semibold">{contestName || 'No contest chosen'}</p>
               <p className="text-sm text-muted-foreground">
-                Sponsor: {sponsorName} · {activities.length} quizzes and assessments in this contest
+                Sponsor: {sponsorName || '—'} · {activities.length} quizzes and assessments in this
+                contest
               </p>
             </CardContent>
           </Card>
@@ -606,23 +723,13 @@ export function ContestFormWizardPage({ mode }: { mode: 'create' | 'edit' }) {
             onChange={(partial) => patch(partial)}
             onBackToFields={() => setStep(1)}
           />
-          <RegistrationEmailCard
-            formId={draft.id}
-            enabled={draft.emailEnabled}
-            subject={draft.emailSubject ?? ''}
-            body={draft.emailBody ?? ''}
-            accountId={draft.emailAccountId}
-            onChange={patch}
-          />
-          <WhoCanRegister draft={draft} issues={issueMap} onChange={patch} />
-          <RegistrationIdSettings draft={draft} onChange={patch} />
           <div className="flex flex-wrap justify-between gap-2">
             <Button type="button" variant="outline" onClick={() => setStep(1)}>
               <ArrowLeftIcon data-icon="inline-start" />
               Back to Form Builder
             </Button>
             <Button type="button" onClick={() => void goTo(3)}>
-              Review & Publish
+              Continue to Rules
               <ArrowRightIcon data-icon="inline-end" />
             </Button>
           </div>
@@ -630,6 +737,32 @@ export function ContestFormWizardPage({ mode }: { mode: 'create' | 'edit' }) {
       ) : null}
 
       {step === 3 ? (
+        <div className="flex flex-col gap-4">
+          <RegistrationEmailCard
+            formId={draft.id}
+            enabled={draft.emailEnabled}
+            subject={draft.emailSubject ?? ''}
+            body={draft.emailBody ?? ''}
+            accountId={draft.emailAccountId}
+            fields={draft.fields}
+            onChange={patch}
+          />
+          <WhoCanRegister draft={draft} issues={issueMap} onChange={patch} />
+          <RegistrationIdSettings draft={draft} onChange={patch} />
+          <div className="flex flex-wrap justify-between gap-2">
+            <Button type="button" variant="outline" onClick={() => setStep(2)}>
+              <ArrowLeftIcon data-icon="inline-start" />
+              Back to Mapping
+            </Button>
+            <Button type="button" onClick={() => void goTo(4)}>
+              Review & Publish
+              <ArrowRightIcon data-icon="inline-end" />
+            </Button>
+          </div>
+        </div>
+      ) : null}
+
+      {step === 4 ? (
         <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]">
           <div className="flex min-w-0 flex-col gap-4">
             {justPublished && draft.slug ? (
@@ -703,7 +836,8 @@ export function ContestFormWizardPage({ mode }: { mode: 'create' | 'edit' }) {
                   variant="ghost"
                   size="icon"
                   aria-label="Open full preview"
-                  onClick={() => setPreview(true)}
+                  disabled={busy}
+                  onClick={() => void openLivePreview()}
                 >
                   <EyeIcon />
                 </Button>
@@ -719,18 +853,36 @@ export function ContestFormWizardPage({ mode }: { mode: 'create' | 'edit' }) {
                 page="form"
                 quizzes={used}
               />
+              <Button
+                type="button"
+                variant="outline"
+                className="mt-3 w-full"
+                disabled={busy}
+                onClick={() => void openLivePreview()}
+              >
+                <EyeIcon data-icon="inline-start" />
+                Open participant preview
+              </Button>
             </CardContent>
           </Card>
         </div>
       ) : null}
 
-      <PreviewDialog
-        open={preview}
-        onOpenChange={setPreview}
-        form={{ ...draft, contestImageFileId: contestImage }}
-        sponsorName={sponsorName}
-        contestName={contestName}
-        quizzes={used}
+      <ContestChangeDialog
+        open={contestEditor}
+        formId={draft.id}
+        currentSponsorId={draft.sponsorId}
+        currentContestId={draft.contestId}
+        sponsors={sponsors.data ?? []}
+        contests={contests.data ?? []}
+        hasMapping={
+          draft.quizzes.length > 0 ||
+          draft.fallbackActivityIds.length > 0 ||
+          draft.rules.some((rule) => rule.activityIds.length > 0)
+        }
+        busy={busy}
+        onOpenChange={setContestEditor}
+        onConfirm={(next) => void applyContestChange(next)}
       />
       <PasswordDialog
         kind={password}
@@ -815,7 +967,7 @@ function Checklist({
     (activity) => activity.availability !== 'Ended' && endsBeforeClose(activity, draft.closesAt),
   );
   const items: { ok: boolean; text: string; step: Step; warn?: boolean }[] = [
-    { ok: !has((f) => f === 'sponsorId' || f === 'contestId'), text: 'Contest chosen', step: 1 },
+    { ok: !has((f) => f === 'sponsorId' || f === 'contestId'), text: 'Contest chosen', step: 2 },
     {
       ok: !has((f) => f === 'opensAt' || f === 'closesAt' || f === 'seats'),
       text: 'Registration window and seats set',
@@ -846,7 +998,7 @@ function Checklist({
     items.push({
       ok: !has((f) => f === 'allowedDomains' || f === 'domainMessage'),
       text: 'Allowed email domains and message set',
-      step: 2,
+      step: 3,
     });
   }
   items.push({
@@ -1109,127 +1261,149 @@ function RegistrationIdSettings({
   );
 }
 
-function PreviewDialog({
+function ContestChangeDialog({
   open,
+  formId,
+  currentSponsorId,
+  currentContestId,
+  sponsors,
+  contests,
+  hasMapping,
+  busy,
   onOpenChange,
-  form,
-  sponsorName,
-  contestName,
-  quizzes,
+  onConfirm,
 }: {
   open: boolean;
+  formId?: string;
+  currentSponsorId: string | null;
+  currentContestId: string | null;
+  sponsors: { id: string; name: string }[];
+  contests: { id: string; name: string; sponsorId: string }[];
+  hasMapping: boolean;
+  busy: boolean;
   onOpenChange: (open: boolean) => void;
-  form: Draft;
-  sponsorName: string;
-  contestName: string;
-  quizzes: ContestFormQuiz[];
+  onConfirm: (next: { sponsorId: string; contestId: string }) => void;
 }) {
-  const [page, setPage] = useState<'form' | 'thanks'>('form');
-  const [theme, setTheme] = useState<'light' | 'dark'>(() =>
-    document.documentElement.classList.contains('dark') ? 'dark' : 'light',
+  const orgId = useOrgId();
+  const confirm = useConfirm();
+  const [sponsorId, setSponsorId] = useState(currentSponsorId ?? '');
+  const [contestId, setContestId] = useState(currentContestId ?? '');
+  const overview = useQuery({
+    queryKey: ['admin', 'contest-forms', orgId],
+    queryFn: ({ signal }) => getContestFormOverview(signal),
+    enabled: open && Boolean(orgId),
+  });
+  const taken = new Set(
+    (overview.data?.forms ?? [])
+      .filter((form) => form.id !== formId)
+      .map((form) => form.contestId)
+      .filter(Boolean),
   );
-  const [device, setDevice] = useState<'desktop' | 'mobile'>('desktop');
+  const sponsorContests = contests.filter((contest) => contest.sponsorId === sponsorId);
+
+  useEffect(() => {
+    if (!open) return;
+    setSponsorId(currentSponsorId ?? '');
+    setContestId(currentContestId ?? '');
+  }, [open, currentSponsorId, currentContestId]);
+
+  async function submit() {
+    if (!sponsorId || !contestId) return;
+    if (contestId === currentContestId && sponsorId === currentSponsorId) {
+      onOpenChange(false);
+      return;
+    }
+    if (hasMapping) {
+      const ok = await confirm({
+        title: 'Change contest and clear quiz mapping?',
+        description:
+          'Quizzes and assessments on this form belong to the current contest. They will be cleared.',
+        details: [
+          'You must map quizzes again before this form can stay live for new registrations.',
+          'People who already registered keep the quizzes they were given. This does not move them.',
+          'New registrations use the new contest only after the new mapping is saved.',
+        ],
+        confirmLabel: 'Change contest',
+      });
+      if (!ok) return;
+    }
+    onConfirm({ sponsorId, contestId });
+  }
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        className={cn(
-          'max-h-[92vh] overflow-auto',
-          device === 'mobile' ? 'sm:max-w-xl' : 'sm:max-w-5xl',
-        )}
-      >
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Preview</DialogTitle>
+          <DialogTitle>Change contest</DialogTitle>
           <DialogDescription>
-            Exactly what participants see. Nothing here is submitted.
+            Quizzes and assessments belong to a contest. Changing it clears this form&apos;s
+            mapping.
           </DialogDescription>
         </DialogHeader>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <Segmented
-            label="Page"
-            value={page}
-            onChange={setPage}
-            items={[
-              ['form', 'Registration page'],
-              ['thanks', 'After registering'],
-            ]}
-          />
-          <div className="flex flex-wrap gap-2">
-            <Segmented
-              label="Theme"
-              value={theme}
-              onChange={setTheme}
-              items={[
-                ['light', 'Light', SunIcon],
-                ['dark', 'Dark', MoonIcon],
-              ]}
-            />
-            <Segmented
-              label="Device"
-              value={device}
-              onChange={setDevice}
-              items={[
-                ['desktop', 'Desktop', MonitorIcon],
-                ['mobile', 'Mobile', SmartphoneIcon],
-              ]}
-            />
+        <div className="flex flex-col gap-4">
+          <Note tone="warn" icon={TriangleAlertIcon}>
+            Quiz and assessment mapping on this form will be cleared. People who already registered
+            keep the quizzes they were given. New registrations use the new contest only after you
+            map quizzes again and save.
+          </Note>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="change-sponsor">Sponsor</Label>
+            <Select
+              value={sponsorId}
+              onValueChange={(value) => {
+                setSponsorId(value);
+                setContestId('');
+              }}
+            >
+              <SelectTrigger id="change-sponsor" aria-label="Sponsor">
+                <SelectValue placeholder="Choose a sponsor" />
+              </SelectTrigger>
+              <SelectContent>
+                {sponsors.map((sponsor) => (
+                  <SelectItem key={sponsor.id} value={sponsor.id}>
+                    {sponsor.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="change-contest">Contest</Label>
+            <Select value={contestId} onValueChange={setContestId} disabled={!sponsorId}>
+              <SelectTrigger id="change-contest" aria-label="Contest">
+                <SelectValue placeholder="Choose a contest" />
+              </SelectTrigger>
+              <SelectContent>
+                {sponsorContests.map((contest) => (
+                  <SelectItem
+                    key={contest.id}
+                    value={contest.id}
+                    disabled={taken.has(contest.id) && contest.id !== currentContestId}
+                  >
+                    {contest.name}
+                    {taken.has(contest.id) && contest.id !== currentContestId
+                      ? ' (already has a form)'
+                      : ''}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         </div>
-        <ContestFormPreview
-          form={form}
-          sponsorName={sponsorName}
-          contestName={contestName}
-          device={device}
-          theme={theme}
-          page={page}
-          quizzes={quizzes}
-        />
-        {page === 'form' ? (
-          <p className="text-sm text-muted-foreground">
-            Press Register to check the required fields. Nothing is saved.
-          </p>
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            Shows sample details. The real page shows the person's name and Registration ID.
-          </p>
-        )}
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            disabled={busy || !sponsorId || !contestId}
+            onClick={() => void submit()}
+          >
+            Change contest
+          </Button>
+        </div>
       </DialogContent>
     </Dialog>
-  );
-}
-
-function Segmented<T extends string>({
-  label,
-  value,
-  items,
-  onChange,
-}: {
-  label: string;
-  value: T;
-  items: [T, string, typeof SunIcon?][];
-  onChange: (value: T) => void;
-}) {
-  return (
-    <div
-      role="group"
-      aria-label={label}
-      className="inline-flex rounded-lg border border-border bg-muted p-1"
-    >
-      {items.map(([key, text, Icon]) => (
-        <button
-          key={key}
-          type="button"
-          aria-pressed={value === key}
-          className={cn(
-            'inline-flex min-h-9 items-center gap-1.5 rounded-md px-3 text-sm font-medium',
-            value === key ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground',
-          )}
-          onClick={() => onChange(key)}
-        >
-          {Icon ? <Icon className="size-4" aria-hidden /> : null}
-          {text}
-        </button>
-      ))}
-    </div>
   );
 }
 

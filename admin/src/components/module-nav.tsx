@@ -2,6 +2,8 @@ import { NavLink } from 'react-router';
 import {
   BarChart3Icon,
   ClipboardListIcon,
+  FileCodeIcon,
+  MailIcon,
   SettingsIcon,
   UserCogIcon,
   UsersIcon,
@@ -50,6 +52,8 @@ const modules: {
       pathname.startsWith('/users/'),
     links: [
       { to: '/settings', label: 'General', icon: SettingsIcon, end: true },
+      { to: '/settings/email-accounts', label: 'Email accounts', icon: MailIcon, end: true },
+      { to: '/settings/templates', label: 'Templates', icon: FileCodeIcon, end: true },
       { to: '/users', label: 'Users', icon: UserCogIcon, end: true },
     ],
   },

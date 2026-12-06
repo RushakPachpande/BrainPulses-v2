@@ -22,18 +22,25 @@ describe('mailbox secrets and templates', () => {
   it('rejects unknown placeholders and escapes values', () => {
     assert.match(assertKnownPlaceholders('Hi {name}', '<p>{nope}</p>') ?? '', /nope/);
     assert.equal(assertKnownPlaceholders('Hi {name}', '<p>{registration_id}</p>'), null);
+    assert.equal(assertKnownPlaceholders('Hi {{name}}', '<p>{{registration_id}}</p>'), null);
+    assert.equal(
+      fillPlaceholders('Hello {{name}}', { ...SAMPLE_PLACEHOLDERS, name: '<b>A</b>' }, true),
+      'Hello &lt;b&gt;A&lt;/b&gt;',
+    );
     assert.equal(
       fillPlaceholders('Hello {name}', { ...SAMPLE_PLACEHOLDERS, name: '<b>A</b>' }, true),
       'Hello &lt;b&gt;A&lt;/b&gt;',
     );
   });
 
-  it('keeps email images only when they have a file id', () => {
+  it('keeps uploaded file images and https images, drops javascript', () => {
     const html = sanitizeEmailHtml(
-      '<p>Hi</p><img data-file-id="11111111-1111-4111-8111-111111111111" alt="Logo"><img src="https://evil.test/a.png">',
+      '<p>Hi</p><style>.x{color:red}</style><img data-file-id="11111111-1111-4111-8111-111111111111" alt="Logo"><img src="https://cdn.example/a.png"><img src="javascript:alert(1)">',
     );
     assert.deepEqual(emailImageFileIds(html), ['11111111-1111-4111-8111-111111111111']);
-    assert.equal(html.includes('evil.test'), false);
+    assert.equal(html.includes('cdn.example'), true);
+    assert.equal(html.includes('javascript:'), false);
+    assert.equal(html.includes('<style>'), true);
   });
 
   it('uses the first matching rule email, otherwise the form email', () => {

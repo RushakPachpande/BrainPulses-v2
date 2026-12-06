@@ -11,7 +11,7 @@ function SelectGroup({ className, ...props }: React.ComponentProps<typeof Select
   return (
     <SelectPrimitive.Group
       data-slot="select-group"
-      className={cn('scroll-my-1 p-1', className)}
+      className={cn('scroll-my-1', className)}
       {...props}
     />
   );
@@ -72,7 +72,10 @@ function SelectContent({
         <SelectScrollUpButton />
         <SelectPrimitive.Viewport
           data-position={position}
-          className={cn(position === 'popper' && 'w-full min-w-(--radix-select-trigger-width)')}
+          className={cn(
+            'p-2',
+            position === 'popper' && 'w-full min-w-(--radix-select-trigger-width)',
+          )}
         >
           {children}
         </SelectPrimitive.Viewport>

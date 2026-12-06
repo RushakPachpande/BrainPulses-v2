@@ -27,3 +27,12 @@ export const accountTestSchema = z
     to: z.string().trim().email().max(320),
   })
   .strict();
+
+export const templateBodySchema = z
+  .object({
+    name: z.string().min(1).max(120),
+    html: z.string().min(1).max(200_000),
+  })
+  .strict();
+
+export const templateUpdateSchema = templateBodySchema.partial();

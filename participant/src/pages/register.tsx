@@ -63,20 +63,30 @@ type PublicFormBody = {
 type PublicForm = {
   state: 'open' | 'not_yet' | 'closed' | 'full' | 'inactive';
   message: string;
+  preview?: boolean;
   form?: PublicFormBody;
 };
 
 type Answers = Record<string, string | string[] | boolean>;
 
 const CLOSE_SOON_MS = 3 * 24 * 60 * 60 * 1000;
+const PREVIEW_SAMPLE_CODE = 'BP07260612';
 
-export function RegisterPage() {
-  const { slug = '' } = useParams();
+export function RegisterPage({ preview = false }: { preview?: boolean }) {
+  const { slug: slugParam = '', token = '' } = useParams();
+  const slug = preview ? `preview/${token}` : slugParam;
   const formQuery = useQuery({
-    queryKey: clientQueryKeys.publicForm(slug),
+    queryKey: preview
+      ? (['public', 'contest-form-preview', token] as const)
+      : clientQueryKeys.publicForm(slugParam),
     queryFn: ({ signal }) =>
-      apiGetData<PublicForm>(`/api/public/contest-forms/${encodeURIComponent(slug)}`, { signal }),
-    enabled: Boolean(slug),
+      apiGetData<PublicForm>(
+        preview
+          ? `/api/public/contest-forms/preview/${encodeURIComponent(token)}`
+          : `/api/public/contest-forms/${encodeURIComponent(slugParam)}`,
+        { signal },
+      ),
+    enabled: preview ? Boolean(token) : Boolean(slugParam),
   });
   const page = formQuery.data ?? null;
   const loadError = formQuery.isError
@@ -95,14 +105,18 @@ export function RegisterPage() {
   } | null>(null);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState('');
+  const [previewThanks, setPreviewThanks] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const doneRef = useRef<HTMLHeadingElement>(null);
   const error = submitError || loadError;
+  const isPreview = preview || Boolean(page?.preview);
 
   useEffect(() => {
     const name = page?.form?.contestName;
-    document.title = name ? `Register · ${name} · BrainPulses` : 'Register · BrainPulses';
-  }, [page?.form?.contestName]);
+    document.title = name
+      ? `${isPreview ? 'Preview' : 'Register'} · ${name} · BrainPulses`
+      : `${isPreview ? 'Preview' : 'Register'} · BrainPulses`;
+  }, [isPreview, page?.form?.contestName]);
 
   useEffect(() => {
     if (!result) return;
@@ -124,6 +138,15 @@ export function RegisterPage() {
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
+    if (isPreview) {
+      setPreviewThanks(true);
+      setResult({
+        code: PREVIEW_SAMPLE_CODE,
+        message: 'Preview only — nothing was saved.',
+        activities: page?.form?.thankYou?.quizzes ?? [],
+      });
+      return;
+    }
     setBusy(true);
     setError('');
     setFieldErrors({});
@@ -134,9 +157,14 @@ export function RegisterPage() {
         message: string;
         activities?: PublicThankYouQuiz[];
         emailStatus?: string;
-      }>(`/api/public/contest-forms/${encodeURIComponent(slug)}/register`, { answers }, undefined, {
-        blocking: true,
-      });
+      }>(
+        `/api/public/contest-forms/${encodeURIComponent(slugParam)}/register`,
+        { answers },
+        undefined,
+        {
+          blocking: true,
+        },
+      );
       setResult({
         code: data.code,
         message: data.message,
@@ -169,6 +197,8 @@ export function RegisterPage() {
   const fieldErrorCount = Object.keys(fieldErrors).length;
   const namePair = nameFields(form?.fields ?? []);
 
+  const showResult = Boolean(result) || (isPreview && previewThanks);
+
   return (
     <div className="register-screen">
       <PortalBackdrop />
@@ -179,6 +209,29 @@ export function RegisterPage() {
         </Link>
         <ThemeButton className="mode" />
       </header>
+      {isPreview ? (
+        <div className="preview-banner" role="status">
+          <span>Admin preview — nothing is submitted.</span>
+          <button
+            type="button"
+            className="preview-toggle"
+            onClick={() => {
+              setPreviewThanks((current) => !current);
+              if (!previewThanks) {
+                setResult({
+                  code: PREVIEW_SAMPLE_CODE,
+                  message: 'Preview only — nothing was saved.',
+                  activities: form?.thankYou?.quizzes ?? [],
+                });
+              } else {
+                setResult(null);
+              }
+            }}
+          >
+            {previewThanks ? 'Show registration form' : 'Show thank-you page'}
+          </button>
+        </div>
+      ) : null}
       <main className={showIntro ? undefined : 'solo'}>
         {form ? <Intro form={form} slug={slug} /> : null}
         <section className="card">
@@ -194,22 +247,22 @@ export function RegisterPage() {
               <span>{error}</span>
             </div>
           ) : null}
-          {result && form ? (
+          {showResult && form ? (
             <RegisterSuccess
               headingRef={doneRef}
               contestName={form.contestName}
-              firstName={answerText(form, answers, 'first_name')}
-              code={result.code}
+              firstName={answerText(form, answers, 'first_name') || 'Riya'}
+              code={result?.code ?? PREVIEW_SAMPLE_CODE}
               slug={slug}
               thankYou={form.thankYou}
-              activities={result.activities}
+              activities={result?.activities ?? form.thankYou?.quizzes ?? []}
               emailedTo={
-                result.emailStatus === 'queued' ? answerText(form, answers, 'email') : null
+                result?.emailStatus === 'queued' ? answerText(form, answers, 'email') : null
               }
-              onCopy={() => void copyCode(result.code)}
+              onCopy={() => void copyCode(result?.code ?? PREVIEW_SAMPLE_CODE)}
             />
           ) : null}
-          {form && !result && page && page.state !== 'open' ? (
+          {form && !showResult && page && page.state !== 'open' ? (
             <Blocked
               state={page.state}
               message={page.message}
@@ -217,11 +270,12 @@ export function RegisterPage() {
               seats={form.seats}
             />
           ) : null}
-          {form && !result && page?.state === 'open' ? (
+          {form && !showResult && page?.state === 'open' ? (
             <>
-              <h2>Register</h2>
+              <h2>{isPreview ? 'Register (preview)' : 'Register'}</h2>
               <p className="sub">
                 Fields marked <span className="req">*</span> are required.
+                {isPreview ? ' Submit only switches to the thank-you preview.' : ''}
               </p>
               <form ref={formRef} noValidate onSubmit={(event) => void onSubmit(event)}>
                 {fieldErrorCount > 1 ? (

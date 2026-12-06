@@ -17,6 +17,10 @@ import {
   giveQuizzesSchema,
   idParamSchema,
   imageParamSchema,
+  previewFieldImageParamSchema,
+  previewImageParamSchema,
+  previewSessionSchema,
+  previewTokenParamSchema,
   registerSchema,
   registrantParamSchema,
   saveFormSchema,
@@ -35,6 +39,12 @@ contestFormsRouter.post(
   requireOrgAccess('edit'),
   validate({ body: confirmPasswordSchema }),
   controller.confirmPassword,
+);
+contestFormsRouter.post(
+  '/preview-session',
+  requireOrgAccess('edit'),
+  validate({ body: previewSessionSchema }),
+  controller.createPreviewSession,
 );
 contestFormsRouter.get(
   '/quizzes',
@@ -123,6 +133,21 @@ contestFormsRouter.post(
 
 export const publicContestFormsRouter = Router();
 
+publicContestFormsRouter.get(
+  '/preview/:token/image/:which',
+  validate({ params: previewImageParamSchema }),
+  controller.publicPreviewImage,
+);
+publicContestFormsRouter.get(
+  '/preview/:token/fields/:fieldId/image',
+  validate({ params: previewFieldImageParamSchema }),
+  controller.publicPreviewFieldImage,
+);
+publicContestFormsRouter.get(
+  '/preview/:token',
+  validate({ params: previewTokenParamSchema }),
+  controller.publicPreviewGet,
+);
 publicContestFormsRouter.get(
   '/:slug/image/:which',
   validate({ params: imageParamSchema }),
