@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import type { Worksheet } from 'exceljs';
 import { loadWorkbook } from '../src/lib/excel-workbook.js';
 import type { ExportQuestion } from '../src/lib/report-workbook.js';
+import { parseMarksWorkbook } from '../src/lib/report-marks-import.js';
 import {
   assessmentFileBase,
   buildAssessmentWorkbook,
@@ -187,6 +188,7 @@ describe('question-level report workbooks', () => {
               ['va', { label: 'A' }],
               ['vc', { text: 'hello' }],
             ]),
+            awarded: new Map(),
           },
         ],
         [
@@ -196,6 +198,7 @@ describe('question-level report workbooks', () => {
             disqualified: false,
             questionIds: ['va'],
             answers: new Map<string, unknown>([['va', { label: 'B' }]]),
+            awarded: new Map(),
           },
         ],
         [
@@ -205,6 +208,7 @@ describe('question-level report workbooks', () => {
             disqualified: false,
             questionIds: ['va'],
             answers: new Map<string, unknown>([['va', { label: 'A' }]]),
+            awarded: new Map(),
           },
         ],
       ]),
@@ -304,8 +308,9 @@ describe('question-level report workbooks', () => {
     const workbook = await loadWorkbook(buffer);
     assert.deepEqual(
       workbook.worksheets.map((sheet) => sheet.name),
-      ['Grade 6 English', 'Mathematics', 'Grade 7 English'],
+      ['Grade 6 English', 'Mathematics', 'Grade 7 English', 'ImportKeys'],
     );
+    assert.equal(workbook.getWorksheet('ImportKeys')?.state, 'veryHidden');
 
     const english = workbook.getWorksheet('Grade 6 English')!;
     assert.equal(english.views[0]?.state, 'frozen');
@@ -342,13 +347,14 @@ describe('question-level report workbooks', () => {
     assert.equal(cell(english, 2, 'Auto-submitted'), 'Yes (Timer ran out)');
     assert.equal(cell(english, 2, 'Pass mark'), '40%');
     assert.equal(cell(english, 2, 'Disqualified'), 'No');
-    assert.equal(cell(english, 2, 'Q1 Question Text'), 'Alpha');
-    assert.equal(cell(english, 2, 'Q1 Student Answer'), 'A. Yes');
-    assert.equal(cell(english, 2, 'Q1 Correct Answer'), 'A. Yes');
-    assert.equal(cell(english, 2, 'Q1 Marks'), '2');
-    assert.equal(cell(english, 2, 'Q2 Question Text'), 'Beta');
-    assert.equal(cell(english, 2, 'Q2 Student Answer'), 'Not answered');
-    assert.equal(cell(english, 2, 'Q2 Marks'), '');
+    assert.equal(cell(english, 2, 'Attempt ID'), 'attempt-ada');
+    assert.equal(cell(english, 2, 'Q1 Question Text'), 'Beta');
+    assert.equal(cell(english, 2, 'Q1 Student Answer'), 'Not answered');
+    assert.equal(cell(english, 2, 'Q1 Marks'), '');
+    assert.equal(cell(english, 2, 'Q2 Question Text'), 'Alpha');
+    assert.equal(cell(english, 2, 'Q2 Student Answer'), 'A. Yes');
+    assert.equal(cell(english, 2, 'Q2 Correct Answer'), 'A. Yes');
+    assert.equal(cell(english, 2, 'Q2 Marks'), '2');
     assert.equal(cell(english, 2, 'Q3 Student Answer'), 'hello');
     assert.equal(cell(english, 2, 'Q3 Correct Answer'), '');
     assert.equal(cell(english, 2, 'Q3 Marks'), '');
@@ -358,11 +364,10 @@ describe('question-level report workbooks', () => {
     assert.equal(cell(english, 3, 'Started at'), '');
     assert.equal(cell(english, 3, 'Attempt status'), 'Not started');
     assert.equal(cell(english, 3, 'Disqualified'), '');
-    assert.equal(cell(english, 3, 'Q1 Question Text'), 'Alpha');
-    assert.equal(cell(english, 3, 'Q1 Correct Answer'), 'A. Yes');
+    assert.equal(cell(english, 3, 'Attempt ID'), '');
+    assert.equal(cell(english, 3, 'Q1 Question Text'), '');
     assert.equal(cell(english, 3, 'Q1 Student Answer'), '');
     assert.equal(cell(english, 3, 'Q1 Marks'), '');
-    assert.equal(cell(english, 3, 'Q2 Student Answer'), '');
 
     const maths = workbook.getWorksheet('Mathematics')!;
     assert.equal(cell(maths, 2, 'Pass mark'), '1.5');
@@ -394,6 +399,7 @@ describe('question-level report workbooks', () => {
               ['va', { label: 'A' }],
               ['vb', { label: 'B' }],
             ]),
+            awarded: new Map(),
           },
         ],
       ]),
@@ -448,7 +454,7 @@ describe('question-level report workbooks', () => {
     const workbook = await loadWorkbook(buffer);
     assert.deepEqual(
       workbook.worksheets.map((sheet) => sheet.name),
-      ['North Weekly', 'South Weekly'],
+      ['North Weekly', 'South Weekly', 'ImportKeys'],
     );
     const north = workbook.getWorksheet('North Weekly')!;
     const headers = headersOf(north);
@@ -460,10 +466,12 @@ describe('question-level report workbooks', () => {
     assert.equal(cell(north, 2, 'Allowed time'), '20 min');
     assert.equal(cell(north, 2, 'Pass mark'), '40%');
     assert.equal(cell(north, 2, 'Time taken'), '00:10:00');
-    assert.equal(cell(north, 2, 'Q1 Question Text'), 'Alpha');
-    assert.equal(cell(north, 2, 'Q1 Marks'), '2');
-    assert.equal(cell(north, 2, 'Q2 Student Answer'), 'B');
-    assert.equal(cell(north, 2, 'Q2 Marks'), '0');
+    assert.equal(cell(north, 2, 'Attempt ID'), 'attempt-ada');
+    assert.equal(cell(north, 2, 'Q1 Question Text'), 'Beta');
+    assert.equal(cell(north, 2, 'Q1 Student Answer'), 'B');
+    assert.equal(cell(north, 2, 'Q1 Marks'), '0');
+    assert.equal(cell(north, 2, 'Q2 Question Text'), 'Alpha');
+    assert.equal(cell(north, 2, 'Q2 Marks'), '2');
 
     const south = workbook.getWorksheet('South Weekly')!;
     assert.equal(cell(south, 2, 'Allowed time'), '30 s each');
@@ -483,9 +491,60 @@ describe('question-level report workbooks', () => {
     );
     assert.deepEqual(
       empty.worksheets.map((sheet) => sheet.name),
-      ['Results'],
+      ['Results', 'ImportKeys'],
     );
     assert.equal(empty.getWorksheet('Results')!.rowCount, 1);
     assert.equal(headersOf(empty.getWorksheet('Results')!).includes('Quiz'), true);
+  });
+
+  it('reads edited Qn Marks from the same workbook and rejects a shifted question', async () => {
+    const context: QuizExportContext = {
+      profiles: new Map(),
+      attempts: new Map([
+        [
+          'attempt-ada',
+          {
+            startedAt: STARTED,
+            disqualified: false,
+            questionIds: ['vb', 'va'],
+            answers: new Map<string, unknown>([
+              ['va', { label: 'A' }],
+              ['vb', { label: 'B' }],
+            ]),
+            awarded: new Map(),
+          },
+        ],
+      ]),
+      questions: questions(),
+      activities: new Map([
+        [
+          'quiz-north',
+          {
+            timing: { durationMode: 'overall', durationMinutes: 20, perQuestionSeconds: null },
+            negative: { enabled: false, penalty: 0 },
+          },
+        ],
+      ]),
+    };
+    const buffer = await buildReportWorkbook([quizRow({})], context);
+    const workbook = await loadWorkbook(buffer);
+    const sheet = workbook.worksheets.find((item) => item.name !== 'ImportKeys')!;
+    const headers = headersOf(sheet);
+    const marksCol = headers.indexOf('Q2 Marks') + 1;
+    const textCol = headers.indexOf('Q2 Question Text') + 1;
+    sheet.getRow(2).getCell(marksCol).value = 1;
+    const edited = Buffer.from(await workbook.xlsx.writeBuffer());
+    const parsed = await parseMarksWorkbook(edited);
+    const alpha = parsed.find((row) => row.questionVersionId === 'va');
+    assert.equal(alpha?.awarded, 1);
+    assert.equal(alpha?.q, 2);
+    const beta = parsed.find((row) => row.questionVersionId === 'vb');
+    assert.equal(beta?.awarded, 0);
+
+    sheet.getRow(2).getCell(textCol).value = 'Different question';
+    await assert.rejects(
+      async () => parseMarksWorkbook(Buffer.from(await workbook.xlsx.writeBuffer())),
+      /does not match the downloaded question/,
+    );
   });
 });

@@ -16,7 +16,9 @@ import {
   type AttemptAnswerValue,
 } from '../lib/attempt-answers';
 import { timeRemaining } from '../lib/format';
+import { clockOffsetMs, remainingSeconds } from '../lib/remaining-seconds';
 import {
+  abandonAttempt,
   advanceAttempt,
   clearSubmitIdempotencyKey,
   listActivities,
@@ -76,10 +78,18 @@ export function AttemptPage({ mode }: { mode: 'resume' | 'start' }) {
   const closedIdsRef = useRef<Set<string>>(new Set());
   const savingInFlightRef = useRef(false);
   const forwardOnlyRef = useRef(false);
+  const clockOffsetRef = useRef(0);
+  const attemptRef = useRef<AttemptState | null>(null);
 
-  useLeaveGuard(
+  const leaveBlocker = useLeaveGuard(
     !allowLeave && (Boolean(attempt && !busy) || submitting || savingInFlight || pendingSave),
   );
+
+  const syncClock = useCallback((next: AttemptState, receivedAt = Date.now()) => {
+    clockOffsetRef.current = clockOffsetMs(next.serverNow, receivedAt);
+    attemptRef.current = next;
+    setSeconds(remainingSeconds(next, clockOffsetRef.current, receivedAt));
+  }, []);
 
   const applyLoadedAttempt = useCallback(
     (
@@ -149,13 +159,9 @@ export function AttemptPage({ mode }: { mode: 'resume' | 'start' }) {
       qIndexRef.current = startIndex;
       setMaxVisitedIndex(startIndex);
       autoSubmitted.current = false;
-      const remaining = Math.max(
-        0,
-        Math.ceil((new Date(data.attempt.deadlineAt).getTime() - Date.now()) / 1000),
-      );
-      setSeconds(remaining);
+      syncClock(data.attempt);
     },
-    [],
+    [syncClock],
   );
 
   const load = useCallback(async () => {
@@ -406,7 +412,8 @@ export function AttemptPage({ mode }: { mode: 'resume' | 'start' }) {
     let ticks = 0;
     const t = window.setInterval(() => {
       if (attemptClosedRef.current) return;
-      setSeconds((s) => Math.max(0, s - 1));
+      const current = attemptRef.current;
+      if (current) setSeconds(remainingSeconds(current, clockOffsetRef.current));
       ticks += 1;
       // Another tab may have submitted, or an admin may have deleted this attempt.
       if (ticks % 8 !== 0 || savingInFlightRef.current) return;
@@ -416,7 +423,9 @@ export function AttemptPage({ mode }: { mode: 'resume' | 'start' }) {
           if (data.submitted) {
             if (data.attempt.id) clearSubmitIdempotencyKey(data.attempt.id);
             stopClockAndLeaveRef.current(data.attempt.roundId ? undefined : data.result?.id);
+            return;
           }
+          syncClock(data.attempt);
         })
         .catch((err: unknown) => {
           if (attemptClosedRef.current) return;
@@ -426,7 +435,22 @@ export function AttemptPage({ mode }: { mode: 'resume' | 'start' }) {
         });
     }, 1000);
     return () => window.clearInterval(t);
-  }, [attempt, busy, submitting]);
+  }, [attempt, busy, submitting, syncClock]);
+
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return;
+      const current = attemptRef.current;
+      if (!current || attemptClosedRef.current) return;
+      setSeconds(remainingSeconds(current, clockOffsetRef.current));
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, []);
+
+  useEffect(() => {
+    if (leaveBlocker.state === 'blocked') setExitConfirm(true);
+  }, [leaveBlocker.state]);
 
   const allOnPage = presentation === 'all_on_page';
 
@@ -531,11 +555,7 @@ export function AttemptPage({ mode }: { mode: 'resume' | 'start' }) {
         return;
       }
       setAttempt(data.attempt);
-      const remaining = Math.max(
-        0,
-        Math.ceil((new Date(data.attempt.deadlineAt).getTime() - Date.now()) / 1000),
-      );
-      setSeconds(remaining);
+      syncClock(data.attempt);
       autoSubmitted.current = false;
       setQIndex((i) => {
         let next = Math.min(i + 1, Math.max(0, questions.length - 1));
@@ -557,7 +577,7 @@ export function AttemptPage({ mode }: { mode: 'resume' | 'start' }) {
       }
       setError(err instanceof ApiError ? err.message : 'Could not move to the next question.');
     }
-  }, [attempt, questions, submitting]);
+  }, [attempt, questions, submitting, syncClock]);
 
   useEffect(() => {
     if (!attempt || busy || seconds > 0 || autoSubmitted.current || submitting) return;
@@ -719,8 +739,22 @@ export function AttemptPage({ mode }: { mode: 'resume' | 'start' }) {
     } catch {
       /* still allow leave — keepalive flush may have covered it */
     }
-    setAllowLeave(true);
+    if (attempt?.onExit === 'discard_attempt') {
+      try {
+        await abandonAttempt(attempt.id);
+      } catch (err) {
+        setError(err instanceof ApiError ? err.message : 'Could not leave this attempt.');
+        setExitConfirm(false);
+        if (leaveBlocker.state === 'blocked') leaveBlocker.reset();
+        return;
+      }
+    }
     setExitConfirm(false);
+    if (leaveBlocker.state === 'blocked') {
+      leaveBlocker.proceed();
+      return;
+    }
+    flushSync(() => setAllowLeave(true));
     navigate(exitDestination());
   }
 
@@ -816,10 +850,16 @@ export function AttemptPage({ mode }: { mode: 'resume' | 'start' }) {
     : exitConfirm
       ? {
           title: 'Leave this attempt?',
-          body: 'Your answers are saved and the timer keeps running. You can continue from the activity page.',
+          body:
+            attempt.onExit === 'discard_attempt'
+              ? 'Leaving now discards this attempt and uses one attempt. If none are left, you cannot start again. Refreshing or closing the tab keeps the timer running.'
+              : 'Your answers are saved and the timer keeps running. You can continue from the activity page.',
           stay: 'Stay',
-          go: 'Leave',
-          onStay: () => setExitConfirm(false),
+          go: attempt.onExit === 'discard_attempt' ? 'Discard and leave' : 'Leave',
+          onStay: () => {
+            setExitConfirm(false);
+            if (leaveBlocker.state === 'blocked') leaveBlocker.reset();
+          },
           onGo: () => void confirmExit(),
         }
       : submitUnansweredKind != null

@@ -1,0 +1,29 @@
+---
+description: Put feature tests in the package test directory and run only the matching files
+alwaysApply: true
+---
+
+# Feature tests
+
+Write tests for the feature you change. Cover the success path, the failure path, and the edge cases that change the result (empty input, limits, wrong order, a filter that must not match). One feature, one file.
+
+Keep tests in that package's `test/` directory. Do not add `*.test.ts` or `*.test.tsx` beside pages, components, or lib files.
+
+```text
+❌ BAD — admin/src/pages/quiz-reports.test.tsx, or npm test with a name filter that still loads every file
+✅ GOOD — api/test/report-marks.test.ts
+```
+
+| Package | Directory | Run only that feature |
+|---|---|---|
+| API | `api/test/` | `npm test -- test/mail.test.ts` from `api/` |
+| Admin | `admin/test/` | `npm test -- test/quiz-reports.test.tsx` from `admin/` |
+| Participant | `participant/test/` | `npm test -- test/remaining-seconds.test.ts` from `participant/` |
+
+A name filter must not load the rest of the suite. From the package directory:
+
+```text
+npm test -- --name "mailbox secrets"
+```
+
+That runs only files that contain the pattern, then only the matching tests. `npm test` with no filter still runs the whole package. Do not pass `--test-name-pattern` through `npm test` on its own; a space in the pattern is split and the old command started every file.

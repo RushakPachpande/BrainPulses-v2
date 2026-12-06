@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { ChevronLeftIcon, ChevronRightIcon, DownloadIcon, RotateCcwIcon } from 'lucide-react';
+import { DownloadReportHint } from '@/components/download-report-hint';
 import { ListPageSkeleton } from '@/components/loading-skeletons';
 import { RecordSortSelect } from '@/components/record-sort-select';
 import { ResponsiveRecords, type RecordColumn } from '@/components/responsive-records';
@@ -30,18 +31,19 @@ import { useAuth } from '@/contexts/auth-context';
 import { PageHeaderActions } from '@/contexts/page-header';
 import { useContainerNarrow } from '@/hooks/use-container-narrow';
 import { useOrgId } from '@/hooks/use-org-id';
-import { canFullKind } from '@/lib/access';
+import { canEditKind, canFullKind } from '@/lib/access';
 import { adminQueryKeys } from '@/lib/query-keys';
 import {
   downloadAssessmentReport,
   getAssessmentReport,
+  importAssessmentMarks,
   publishRoundResults,
   unpublishRoundResults,
   type AssessmentReportRow,
   type AssessmentRoundOption,
 } from '@/services/assessment-reports';
 import { AssessmentReportSheet } from '@/pages/assessment-report-sheet';
-import { QuizReportDownloadDialog } from '@/pages/quiz-report-download';
+import { ImportMarksButton, QuizReportDownloadDialog } from '@/pages/quiz-report-download';
 import {
   attemptsLabel,
   attemptStatusLabel,
@@ -143,6 +145,7 @@ export function AssessmentReportsPage() {
   const userId = auth.status === 'authenticated' ? auth.user.id : '';
   const membership = auth.status === 'authenticated' ? auth.membership : null;
   const canPublish = canFullKind(membership, 'assessment');
+  const canImport = canEditKind(membership, 'assessment');
   const { narrow, ref } = useContainerNarrow();
   const [searchParams, setSearchParams] = useSearchParams();
   const [search, setSearch] = useState('');
@@ -524,27 +527,23 @@ export function AssessmentReportsPage() {
               Unpublish results
             </Button>
           ) : null}
-          <div className="flex w-full flex-col items-stretch gap-1 sm:w-auto sm:items-end">
-            {data && activityIds.length !== 1 ? (
-              <p
-                id="assessment-download-hint"
-                className="text-xs text-muted-foreground sm:max-w-xs sm:text-right"
-              >
-                Choose one assessment in the Assessment filter to download its report.
-              </p>
-            ) : null}
-            <Button
-              type="button"
-              disabled={!canDownload}
-              aria-describedby={
-                data && activityIds.length !== 1 ? 'assessment-download-hint' : undefined
-              }
-              onClick={() => setDownloadOpen(true)}
-            >
-              <DownloadIcon data-icon="inline-start" />
+          {canImport ? (
+            <ImportMarksButton
+              importFile={importAssessmentMarks}
+              onImported={() => void refetch()}
+            />
+          ) : null}
+          {data && activityIds.length !== 1 ? (
+            <DownloadReportHint
+              hintId="assessment-download-hint"
+              message="Choose one assessment in the Assessment filter to download its report."
+            />
+          ) : (
+            <Button type="button" disabled={!canDownload} onClick={() => setDownloadOpen(true)}>
+              <DownloadIcon data-icon="inline-start" aria-hidden="true" />
               Download report
             </Button>
-          </div>
+          )}
         </div>
       </PageHeaderActions>
 

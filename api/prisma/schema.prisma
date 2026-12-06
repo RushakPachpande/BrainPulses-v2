@@ -76,6 +76,7 @@ enum AttemptStatus {
   submitted
   auto_submitted
   voided
+  abandoned
 }
 
 enum ReleaseStatus {
@@ -623,6 +624,7 @@ model AttemptResponse {
   attemptId         String   @map("attempt_id") @db.Uuid
   questionVersionId String   @map("question_version_id") @db.Uuid
   answer            Json
+  awardedPoints     Decimal? @map("awarded_points") @db.Decimal(10, 2)
   revision          Int
   createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)

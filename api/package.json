@@ -19,7 +19,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check": "npm run typecheck && npm run lint && npm run format:check",
-    "test": "node --conditions=development --import tsx --import ./test/setup.ts --test --test-concurrency=1 --test-force-exit test/**/*.test.ts",
+    "test": "node ../scripts/run-tests.mjs --runner node",
     "postinstall": "prisma generate",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",

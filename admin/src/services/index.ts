@@ -491,6 +491,7 @@ export async function getActivity(id: string, signal?: AbortSignal): Promise<Act
             maxAttempts: 1,
             questionLimit: null,
             passRequired: true,
+            onExit: 'keep_timer',
           },
           imageFileId: null,
           bankIds: [],

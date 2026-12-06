@@ -15,6 +15,7 @@ export type ParticipantActivityRound = {
   latestResultId: string | null;
   attemptsUsed?: number;
   maxAttempts?: number | null;
+  onExit?: 'keep_timer' | 'discard_attempt';
   /** When false, submitting this round opens the next one without a pass mark. */
   passRequired?: boolean;
   passed?: boolean | null;
@@ -44,6 +45,7 @@ export type ParticipantActivity = {
   maxAttempts?: number | null;
   extraAttempts?: number;
   canStartAnother?: boolean;
+  onExit?: 'keep_timer' | 'discard_attempt';
   instructions?: string | null;
   imageFileId?: string | null;
   sponsorName?: string | null;
@@ -143,6 +145,9 @@ export type AttemptState = {
   /** When true (default), Next/Submit stay disabled until answered. */
   questionsCompulsory?: boolean;
   forwardOnly?: boolean;
+  /** Server clock when this payload was built. */
+  serverNow?: string;
+  onExit?: 'keep_timer' | 'discard_attempt';
   currentQuestionIndex?: number;
   closedQuestionVersionIds?: string[];
   responses: { questionVersionId: string; answer: unknown; revision: number }[];

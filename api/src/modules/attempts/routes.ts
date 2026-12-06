@@ -15,5 +15,6 @@ attemptsRouter.post(
   validate({ params: idParamSchema, body: saveAttemptSchema }),
   controller.save,
 );
+attemptsRouter.post('/:id/abandon', validate({ params: idParamSchema }), controller.abandon);
 attemptsRouter.post('/:id/advance', validate({ params: idParamSchema }), controller.advance);
 attemptsRouter.post('/:id/submit', validate({ params: idParamSchema }), controller.submit);

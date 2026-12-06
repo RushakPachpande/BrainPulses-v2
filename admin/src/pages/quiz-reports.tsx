@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { ChevronLeftIcon, ChevronRightIcon, DownloadIcon, RotateCcwIcon } from 'lucide-react';
+import { DownloadReportHint } from '@/components/download-report-hint';
 import { ListPageSkeleton } from '@/components/loading-skeletons';
 import { RecordSortSelect } from '@/components/record-sort-select';
 import { ResponsiveRecords, type RecordColumn } from '@/components/responsive-records';
@@ -30,16 +31,17 @@ import { PageHeaderActions } from '@/contexts/page-header';
 import { useContainerNarrow } from '@/hooks/use-container-narrow';
 import { useOrgId } from '@/hooks/use-org-id';
 import { ApiError } from '@/lib/api-client';
-import { canFullKind } from '@/lib/access';
+import { canEditKind, canFullKind } from '@/lib/access';
 import { adminQueryKeys } from '@/lib/query-keys';
 import {
   getQuizReport,
+  importQuizMarks,
   publishQuizResults,
   unpublishQuizResults,
   type QuizReportQuiz,
   type QuizReportRow,
 } from '@/services/quiz-reports';
-import { QuizReportDownloadDialog } from '@/pages/quiz-report-download';
+import { ImportMarksButton, QuizReportDownloadDialog } from '@/pages/quiz-report-download';
 import {
   AUTO_REASON_LABEL,
   REPORT_COLUMNS,
@@ -78,6 +80,7 @@ export function QuizReportsPage() {
   const userId = auth.status === 'authenticated' ? auth.user.id : '';
   const membership = auth.status === 'authenticated' ? auth.membership : null;
   const canPublish = canFullKind(membership, 'quiz');
+  const canImport = canEditKind(membership, 'quiz');
   const { narrow, ref } = useContainerNarrow();
   const [searchParams, setSearchParams] = useSearchParams();
   const [search, setSearch] = useState('');
@@ -424,25 +427,24 @@ export function QuizReportsPage() {
               Unpublish results
             </Button>
           ) : null}
-          <div className="flex w-full flex-col items-stretch gap-1 sm:w-auto sm:items-end">
-            {data && activityIds.length !== 1 ? (
-              <p
-                id="quiz-download-hint"
-                className="text-xs text-muted-foreground sm:max-w-xs sm:text-right"
-              >
-                Choose one quiz in the Quiz filter to download its report.
-              </p>
-            ) : null}
+          {canImport ? (
+            <ImportMarksButton importFile={importQuizMarks} onImported={() => void refetch()} />
+          ) : null}
+          {data && activityIds.length !== 1 ? (
+            <DownloadReportHint
+              hintId="quiz-download-hint"
+              message="Choose one quiz in the Quiz filter to download its report."
+            />
+          ) : (
             <Button
               type="button"
               disabled={!data || isError || activityIds.length !== 1}
-              aria-describedby={data && activityIds.length !== 1 ? 'quiz-download-hint' : undefined}
               onClick={() => setDownloadOpen(true)}
             >
-              <DownloadIcon data-icon="inline-start" />
+              <DownloadIcon data-icon="inline-start" aria-hidden="true" />
               Download report
             </Button>
-          </div>
+          )}
         </div>
       </PageHeaderActions>
 

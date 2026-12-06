@@ -17,13 +17,7 @@ import {
 } from '../../lib/round-unlock.js';
 import { meetsPassRule } from '../../lib/round-settings.js';
 import { assertActivityPageEnabled } from '../../lib/participant-pages.js';
-import {
-  applyNegativeMarking,
-  clampScore,
-  hasSubmittedAnswer,
-  scoreObjective,
-  toNumber,
-} from './scoring.js';
+import { hasSubmittedAnswer, scoreObjective, tallyAttemptScore, toNumber } from './scoring.js';
 import { assertCanWipeActivity, wipeParticipantActivityAttempts, type WipeActor } from './wipe.js';
 
 type OptionRow = {
@@ -292,6 +286,8 @@ function mapAttempt(
     showQuestionPanel,
     questionsCompulsory,
     forwardOnly,
+    onExit: behaviour?.onExit ?? 'keep_timer',
+    serverNow: new Date().toISOString(),
     currentQuestionIndex: a.currentQuestionIndex ?? 0,
     closedQuestionVersionIds: a.closedQuestionVersionIds ?? [],
     responses: (a.responses ?? []).map((r) => ({
@@ -763,7 +759,7 @@ export async function startAttempt(
         organizationId,
         activityId,
         participantId,
-        status: { in: ['submitted', 'auto_submitted'] },
+        status: { in: ['submitted', 'auto_submitted', 'abandoned'] },
       },
     });
     if (usedAttempts > 0) {
@@ -1346,23 +1342,25 @@ async function submitAttemptInternal(
       ? behaviour.negativeMarkPoints
       : 0;
 
-  let score = 0;
-  let maxScore = 0;
-  for (const response of attempt.responses) {
-    const version = byId.get(response.questionVersionId);
-    if (!version) continue;
-    const pts = toNumber(version.points);
-    const earned = scoreObjective(version.type, version.answerKey, response.answer, pts);
-    if (earned === null) continue;
-    maxScore += pts;
-    score = applyNegativeMarking(score, {
-      enabled: negativeEnabled,
-      penalty: negativePenalty,
-      earned,
-      answered: hasSubmittedAnswer(version.type, response.answer),
-    });
-  }
-  score = clampScore(score);
+  const tallied = tallyAttemptScore(
+    attempt.responses.flatMap((response) => {
+      const version = byId.get(response.questionVersionId);
+      if (!version) return [];
+      const pts = toNumber(version.points);
+      const awarded = response.awardedPoints == null ? null : toNumber(response.awardedPoints);
+      return [
+        {
+          points: pts,
+          earned: scoreObjective(version.type, version.answerKey, response.answer, pts),
+          awarded,
+          answered: hasSubmittedAnswer(version.type, response.answer),
+        },
+      ];
+    }),
+    { enabled: negativeEnabled, penalty: negativePenalty },
+  );
+  const score = tallied.score;
+  const maxScore = tallied.maxScore;
 
   const percent = maxScore > 0 ? (score / maxScore) * 100 : 0;
   let passed: boolean | null;
@@ -1470,6 +1468,47 @@ async function submitAttemptInternal(
     }),
     result: mapParticipantResult(result, visibilityFor(result.releaseStatus)),
   };
+}
+
+/**
+ * Participant confirmed Exit or Back while the activity is set to discard.
+ * Refresh and tab close must not call this. The attempt counts toward the limit.
+ */
+export async function abandonAttempt(
+  organizationId: string,
+  participantId: string,
+  attemptId: string,
+) {
+  const attempt = await prisma.attempt.findFirst({
+    where: { organizationId, id: attemptId, participantId },
+    include: { activity: true, round: true },
+  });
+  if (!attempt) throw notFound('Attempt not found.');
+  if (attempt.status !== 'in_progress') throw conflict('This attempt is already closed.');
+
+  const onExit =
+    attempt.activity.kind === 'quiz'
+      ? parseQuizSettings(attempt.activity.settings).onExit
+      : attempt.round
+        ? parseRoundRow(attempt.round).onExit
+        : 'keep_timer';
+  if (onExit !== 'discard_attempt') {
+    throw conflict('This activity keeps the timer running when you leave.');
+  }
+
+  await prisma.attempt.update({
+    where: { id: attempt.id },
+    data: { status: 'abandoned', isAuthoritative: false, submittedAt: new Date() },
+  });
+  await writeAudit({
+    organizationId,
+    actorType: 'participant',
+    action: 'attempt.abandon',
+    targetType: 'attempt',
+    targetId: attemptId,
+  });
+  await invalidateDashboard(organizationId);
+  return { abandoned: true };
 }
 
 export async function submitAttempt(

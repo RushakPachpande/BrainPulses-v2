@@ -77,8 +77,15 @@ export function roundGateSatisfied(
   );
 }
 
+/** Submitted, auto-submitted, and participant-discarded attempts. A discarded exit uses one attempt. */
 export function roundAttemptCount(attempts: AttemptLike[], roundId: string): number {
-  return authoritativeRoundAttempts(attempts, roundId).length;
+  return attempts.filter(
+    (attempt) =>
+      attempt.roundId === roundId &&
+      (attempt.status === 'submitted' ||
+        attempt.status === 'auto_submitted' ||
+        attempt.status === 'abandoned'),
+  ).length;
 }
 
 /**

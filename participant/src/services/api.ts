@@ -173,6 +173,17 @@ export async function startAttempt(activityId: string, roundId?: string) {
   return data;
 }
 
+export async function abandonAttempt(attemptId: string) {
+  const data = await apiPostData<{ abandoned: boolean }>(
+    `/api/attempts/${attemptId}/abandon`,
+    undefined,
+    undefined,
+    { blocking: true },
+  );
+  invalidateClient(['activities', 'dashboard']);
+  return data;
+}
+
 export function resumeAttempt(attemptId: string) {
   return apiGetData<{
     attempt: AttemptState;

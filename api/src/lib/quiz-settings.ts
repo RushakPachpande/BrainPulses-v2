@@ -2,6 +2,9 @@ import type { Prisma } from '#prisma';
 
 export type ScoreRelease = 'after_submit' | 'after_publish';
 
+/** What happens when the participant uses Exit or goes Back. Refresh and tab close always keep the timer. */
+export type OnExit = 'keep_timer' | 'discard_attempt';
+
 export type QuizSettings = {
   shuffleQuestions: boolean;
   shuffleOptions: boolean;
@@ -17,6 +20,7 @@ export type QuizSettings = {
   maxAttempts: number | null;
   /** Null means every active question. */
   questionLimit: number | null;
+  onExit: OnExit;
 };
 
 export const defaultQuizSettings: QuizSettings = {
@@ -31,6 +35,7 @@ export const defaultQuizSettings: QuizSettings = {
   negativeMarkPoints: 0,
   maxAttempts: 1,
   questionLimit: null,
+  onExit: 'keep_timer',
 };
 
 function parseScoreRelease(q: Record<string, unknown>): ScoreRelease {
@@ -102,6 +107,7 @@ export function parseQuizSettings(settings: Prisma.JsonValue | null | undefined)
         : defaultQuizSettings.negativeMarkPoints,
     maxAttempts: parseMaxAttempts(q.maxAttempts),
     questionLimit: parseQuestionLimit(q.questionLimit),
+    onExit: q.onExit === 'discard_attempt' ? 'discard_attempt' : 'keep_timer',
   };
 }
 

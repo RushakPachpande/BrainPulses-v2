@@ -62,6 +62,7 @@ export type AssessmentExportContext = {
 };
 
 const SUMMARY_HEADERS: SummaryHeader[] = [
+  { header: 'Attempt ID', width: 38 },
   { header: 'Registration ID', width: 18 },
   { header: 'Participant Name', width: 22 },
   { header: 'Email', width: 28 },
@@ -114,6 +115,7 @@ function summaryCells(
   const round = context.rounds.get(row.roundId);
   const scored = row.score != null;
   return [
+    row.bestAttemptId ?? '',
     row.code,
     row.name,
     row.email,
@@ -209,9 +211,11 @@ export async function buildAssessmentWorkbook(
     lines: group.rows.map((row) => {
       const attempt = row.bestAttemptId ? context.attempts.get(row.bestAttemptId) : undefined;
       return {
+        attemptId: row.bestAttemptId,
         summary: summaryCells(row, context),
         questionIds: attempt?.questionIds ?? [],
         answers: attempt?.answers ?? new Map(),
+        awarded: attempt?.awarded ?? new Map(),
       };
     }),
   }));

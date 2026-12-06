@@ -1,4 +1,4 @@
-import { apiGetData, apiPostData } from '@/lib/api-client';
+import { apiGetData, apiPostData, apiPostFormData } from '@/lib/api-client';
 import type { QuizReportDetail } from '@/services/quiz-reports';
 
 export type AssessmentActivityStatus = 'active' | 'expired' | 'inactive' | 'other';
@@ -98,6 +98,15 @@ export async function getAssessmentReportDetail(
   return apiGetData<QuizReportDetail>(
     `/api/assessment-reports/registrations/${registrationId}?${params.toString()}`,
     { signal },
+  );
+}
+
+export function importAssessmentMarks(file: File) {
+  const form = new FormData();
+  form.set('file', file);
+  return apiPostFormData<{ updated: number; unchanged: number }>(
+    '/api/assessment-reports/import',
+    form,
   );
 }
 

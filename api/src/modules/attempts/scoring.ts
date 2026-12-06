@@ -158,6 +158,40 @@ export function clampScore(score: number): number {
   return Math.max(0, score);
 }
 
+/**
+ * Final points for one question.
+ * `awarded` is a manual mark and already includes any penalty, so it is added as-is.
+ * A null award uses the auto score. Unscored text with no reference answer is skipped.
+ */
+export function tallyAttemptScore(
+  items: {
+    points: number;
+    earned: number | null;
+    awarded: number | null;
+    answered: boolean;
+  }[],
+  negative: { enabled: boolean; penalty: number },
+): { score: number; maxScore: number } {
+  let score = 0;
+  let maxScore = 0;
+  for (const item of items) {
+    if (item.awarded != null && Number.isFinite(item.awarded)) {
+      maxScore += item.points;
+      score += item.awarded;
+      continue;
+    }
+    if (item.earned == null) continue;
+    maxScore += item.points;
+    score = applyNegativeMarking(score, {
+      enabled: negative.enabled,
+      penalty: negative.penalty,
+      earned: item.earned,
+      answered: item.answered,
+    });
+  }
+  return { score: clampScore(score), maxScore };
+}
+
 export function toNumber(d: Prisma.Decimal | number): number {
   return typeof d === 'number' ? d : Number(d);
 }

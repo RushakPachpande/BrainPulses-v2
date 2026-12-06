@@ -1276,6 +1276,7 @@ body,
   border-top: 1px solid var(--border);
   padding: 15px 24px 18px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
@@ -1298,23 +1299,17 @@ body,
   position: relative;
   z-index: 2;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: 8px;
   flex: none;
+  min-width: 0;
 }
-.media-catalog-card-edit {
-  position: relative;
-  z-index: 2;
-}
-.media-catalog-card [data-slot='button'] {
-  height: 36px;
-  min-height: 36px;
-  border-radius: 10px;
-}
+.media-catalog-card-edit,
 .media-catalog-card-action {
   position: relative;
   z-index: 2;
-  border-radius: 10px;
 }
 .media-catalog-grid-skeleton {
   display: grid;

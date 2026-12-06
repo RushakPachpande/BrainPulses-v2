@@ -4,8 +4,8 @@ import { useBlocker } from 'react-router';
 const LEAVE_MESSAGE = 'You have a save in progress. Leave anyway?';
 
 /**
- * Blocks in-app navigation (useBlocker) and tab close/refresh (beforeunload)
- * while `when` is true.
+ * Blocks in-app navigation and warns on refresh or tab close while `when` is true.
+ * The caller decides what a blocked Back navigation does. Refresh and close only show the browser prompt.
  */
 export function useLeaveGuard(when: boolean) {
   const blocker = useBlocker(when);
@@ -20,10 +20,5 @@ export function useLeaveGuard(when: boolean) {
     return () => window.removeEventListener('beforeunload', onBeforeUnload);
   }, [when]);
 
-  useEffect(() => {
-    if (blocker.state !== 'blocked') return;
-    const ok = window.confirm(LEAVE_MESSAGE);
-    if (ok) blocker.proceed();
-    else blocker.reset();
-  }, [blocker]);
+  return blocker;
 }

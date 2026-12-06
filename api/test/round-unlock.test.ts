@@ -83,6 +83,20 @@ describe('round unlock helpers', () => {
     assert.equal(canRetryRound(attempts, 'r1', settings, true), false);
   });
 
+  it('counts a discarded exit toward the attempt limit', () => {
+    const settings = { ...defaultRoundSettings, maxAttempts: 1 };
+    const attempts = [
+      {
+        id: 'a1',
+        status: 'abandoned',
+        roundId: 'r1',
+        result: null,
+      },
+    ];
+    assert.equal(canRetryRound(attempts, 'r1', settings), false);
+    assert.equal(roundIsCleared(attempts, 'r1', settings, false), false);
+  });
+
   it('allows another attempt after a published pass while attempts remain', () => {
     const settings = {
       ...defaultRoundSettings,

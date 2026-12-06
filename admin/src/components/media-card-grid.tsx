@@ -158,11 +158,10 @@ export function MediaCard({
             <Button
               type="button"
               variant="destructive"
-              size="sm"
               aria-label={`Delete ${title}`}
               onClick={onDelete}
             >
-              <TrashIcon data-icon="inline-start" />
+              <TrashIcon data-icon="inline-start" aria-hidden="true" />
               Delete
             </Button>
           ) : null}
@@ -170,32 +169,31 @@ export function MediaCard({
             <Button
               type="button"
               variant="outline"
-              size="sm"
               className="media-catalog-card-edit"
               aria-label={`Edit ${title}`}
               onClick={onEdit}
             >
-              <PencilIcon data-icon="inline-start" />
+              <PencilIcon data-icon="inline-start" aria-hidden="true" />
               Edit
             </Button>
           ) : editTo ? (
-            <Button asChild variant="outline" size="sm" className="media-catalog-card-edit">
+            <Button asChild variant="outline" className="media-catalog-card-edit">
               <Link to={editTo} aria-label={`Edit ${title}`}>
-                <PencilIcon data-icon="inline-start" />
+                <PencilIcon data-icon="inline-start" aria-hidden="true" />
                 Edit
               </Link>
             </Button>
           ) : null}
           {onView ? (
-            <Button type="button" size="sm" className="media-catalog-card-action" onClick={onView}>
+            <Button type="button" className="media-catalog-card-action" onClick={onView}>
               View
-              <ArrowRightIcon data-icon="inline-end" />
+              <ArrowRightIcon data-icon="inline-end" aria-hidden="true" />
             </Button>
           ) : to ? (
-            <Button asChild size="sm" className="media-catalog-card-action">
+            <Button asChild className="media-catalog-card-action">
               <Link to={to}>
                 View
-                <ArrowRightIcon data-icon="inline-end" />
+                <ArrowRightIcon data-icon="inline-end" aria-hidden="true" />
               </Link>
             </Button>
           ) : null}

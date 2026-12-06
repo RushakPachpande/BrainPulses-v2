@@ -1,5 +1,5 @@
 import type { Prisma } from '#prisma';
-import type { ScoreRelease } from './quiz-settings.js';
+import type { OnExit, ScoreRelease } from './quiz-settings.js';
 
 export type PassMode = 'percent' | 'score';
 
@@ -19,6 +19,7 @@ export type RoundBehaviourSettings = {
   questionLimit: number | null;
   /** When false, submitting this round opens the next one without a pass mark. */
   passRequired: boolean;
+  onExit: OnExit;
 };
 
 export type RoundSettings = RoundBehaviourSettings & {
@@ -44,6 +45,7 @@ export const defaultRoundBehaviour: RoundBehaviourSettings = {
   maxAttempts: 1,
   questionLimit: null,
   passRequired: true,
+  onExit: 'keep_timer',
 };
 
 export const defaultRoundSettings: RoundSettings = {
@@ -123,6 +125,7 @@ function parseBehaviour(raw: Record<string, unknown> | null | undefined): RoundB
     maxAttempts: parseMaxAttempts(q.maxAttempts),
     questionLimit: parseQuestionLimit(q.questionLimit),
     passRequired: typeof q.passRequired === 'boolean' ? q.passRequired : true,
+    onExit: q.onExit === 'discard_attempt' ? 'discard_attempt' : 'keep_timer',
   };
 }
 
@@ -186,6 +189,7 @@ export function behaviourToJson(settings: RoundBehaviourSettings): Prisma.InputJ
     maxAttempts: settings.maxAttempts,
     questionLimit: settings.questionLimit,
     passRequired: settings.passRequired,
+    onExit: settings.onExit,
   };
 }
 

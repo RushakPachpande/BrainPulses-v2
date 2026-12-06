@@ -1,4 +1,4 @@
-import { apiGetData, apiPostData } from '@/lib/api-client';
+import { apiGetData, apiPostData, apiPostFormData } from '@/lib/api-client';
 
 export type QuizAttemptStatus = 'completed' | 'in_progress' | 'not_started';
 export type QuizResultLabel = 'pass' | 'fail';
@@ -141,6 +141,12 @@ export async function getQuizReportDetail(
   return apiGetData<QuizReportDetail>(`/api/quiz-reports/registrations/${registrationId}${query}`, {
     signal,
   });
+}
+
+export function importQuizMarks(file: File) {
+  const form = new FormData();
+  form.set('file', file);
+  return apiPostFormData<{ updated: number; unchanged: number }>('/api/quiz-reports/import', form);
 }
 
 export async function downloadQuizReport(query: string): Promise<void> {

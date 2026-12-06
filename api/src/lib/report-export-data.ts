@@ -43,7 +43,7 @@ export async function loadAttemptQuestions(
       startedAt: true,
       disqualified: true,
       questionOrder: true,
-      responses: { select: { questionVersionId: true, answer: true } },
+      responses: { select: { questionVersionId: true, answer: true, awardedPoints: true } },
     },
   });
 
@@ -52,8 +52,13 @@ export async function loadAttemptQuestions(
     const questionIds = [...row.questionOrder];
     const seen = new Set(questionIds);
     const answers = new Map<string, unknown>();
+    const awarded = new Map<string, number | null>();
     for (const response of row.responses) {
       answers.set(response.questionVersionId, response.answer);
+      awarded.set(
+        response.questionVersionId,
+        response.awardedPoints == null ? null : asNumber(response.awardedPoints),
+      );
       if (!seen.has(response.questionVersionId)) {
         seen.add(response.questionVersionId);
         questionIds.push(response.questionVersionId);
@@ -65,6 +70,7 @@ export async function loadAttemptQuestions(
       disqualified: row.disqualified,
       questionIds,
       answers,
+      awarded,
     });
   }
 

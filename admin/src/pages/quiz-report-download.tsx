@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { downloadQuizReport } from '@/services/quiz-reports';
 import { ApiError } from '@/lib/api-client';
@@ -94,5 +94,58 @@ export function QuizReportDownloadDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+export function ImportMarksButton({
+  importFile,
+  onImported,
+}: {
+  importFile: (file: File) => Promise<{ updated: number; unchanged: number }>;
+  onImported?: () => void;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function onFile(file: File | undefined) {
+    if (!file) return;
+    setBusy(true);
+    try {
+      const result = await importFile(file);
+      toast.success(
+        result.updated === 0
+          ? 'No marks changed'
+          : `Updated marks for ${result.updated} ${result.updated === 1 ? 'attempt' : 'attempts'}`,
+      );
+      onImported?.();
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Couldn't import marks. Try again.");
+    } finally {
+      setBusy(false);
+      if (inputRef.current) inputRef.current.value = '';
+    }
+  }
+
+  return (
+    <div className="inline-flex">
+      <input
+        ref={inputRef}
+        type="file"
+        accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        className="sr-only"
+        aria-label="Import marks workbook"
+        disabled={busy}
+        onChange={(event) => void onFile(event.target.files?.[0])}
+      />
+      <Button
+        type="button"
+        variant="outline"
+        disabled={busy}
+        aria-busy={busy}
+        onClick={() => inputRef.current?.click()}
+      >
+        Import marks
+      </Button>
+    </div>
   );
 }

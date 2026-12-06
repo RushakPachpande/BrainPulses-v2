@@ -61,6 +61,20 @@ export async function submit(req: Request, res: Response, next: NextFunction) {
   }
 }
 
+export async function abandon(req: Request, res: Response, next: NextFunction) {
+  try {
+    const actor = participantActor(req);
+    const data = await service.abandonAttempt(
+      actor.organizationId,
+      actor.participantId,
+      req.params.id as string,
+    );
+    res.json({ data });
+  } catch (err) {
+    next(err);
+  }
+}
+
 export async function advance(req: Request, res: Response, next: NextFunction) {
   try {
     const actor = participantActor(req);

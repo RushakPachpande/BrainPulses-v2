@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { xlsxImportUpload } from '../../lib/xlsx-upload.js';
 import {
   requireAuth,
   requireOrgAccess,
@@ -36,6 +37,12 @@ quizReportsRouter.get(
   requireOrgAccess('view'),
   validate({ params: registrationParamSchema, query: detailQuerySchema }),
   controller.detail,
+);
+quizReportsRouter.post(
+  '/import',
+  requireOrgAccess('edit'),
+  xlsxImportUpload.single('file'),
+  controller.importMarks,
 );
 quizReportsRouter.post(
   '/:activityId/publish',

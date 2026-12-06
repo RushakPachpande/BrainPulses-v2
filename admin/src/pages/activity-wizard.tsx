@@ -20,6 +20,7 @@ import {
   TrashIcon,
 } from 'lucide-react';
 import { AuthImage } from '@/components/auth-image';
+import { ExitBehaviorField } from '@/components/exit-behavior-field';
 import { CatalogImageField } from '@/components/catalog-image-field';
 import { DateTimePicker } from '@/components/date-time-picker';
 import { FormPageSkeleton } from '@/components/loading-skeletons';
@@ -87,6 +88,7 @@ const defaultQuizSettings = (): QuizActivitySettings => ({
   negativeMarkPoints: 0.25,
   maxAttempts: 1,
   questionLimit: null,
+  onExit: 'keep_timer',
 });
 
 const defaultRoundBehaviour = (): RoundBehaviourSettings => ({
@@ -102,6 +104,7 @@ const defaultRoundBehaviour = (): RoundBehaviourSettings => ({
   maxAttempts: 1,
   questionLimit: null,
   passRequired: true,
+  onExit: 'keep_timer',
 });
 
 type RoundDraft = {
@@ -1703,6 +1706,20 @@ export function ActivityWizardPage({ kind, mode }: { kind: ActivityKind; mode: W
                                   }
                                 />
                               </div>
+                              <ExitBehaviorField
+                                id={`round-on-exit-${round.key}`}
+                                value={round.settings.onExit}
+                                disabled={readOnly}
+                                onChange={(onExit) =>
+                                  setRounds((prev) =>
+                                    prev.map((r) =>
+                                      r.key === round.key
+                                        ? { ...r, settings: { ...r.settings, onExit } }
+                                        : r,
+                                    ),
+                                  )
+                                }
+                              />
                               {(
                                 [
                                   ['shuffleQuestions', 'Shuffle questions'],
@@ -2189,6 +2206,12 @@ export function ActivityWizardPage({ kind, mode }: { kind: ActivityKind; mode: W
                           }
                         />
                       </div>
+                      <ExitBehaviorField
+                        id="quiz-on-exit"
+                        value={quizSettings.onExit}
+                        disabled={readOnly}
+                        onChange={(onExit) => setQuizSettings((prev) => ({ ...prev, onExit }))}
+                      />
                       <div className="flex flex-col gap-3 p-3.5 sm:min-h-(--control-h) sm:flex-row sm:items-center sm:justify-between">
                         <div className="min-w-0">
                           <FieldLabel htmlFor="quiz-max-attempts">Number of attempts</FieldLabel>

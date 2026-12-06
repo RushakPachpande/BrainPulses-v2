@@ -233,7 +233,13 @@ export async function listMyActivities(
               state,
               openAttemptId: open?.id ?? null,
               latestResultId: latestDone?.result?.id ?? null,
-              attemptsUsed: submitted.length,
+              attemptsUsed: roundAttempts.filter(
+                (attempt) =>
+                  attempt.status === 'submitted' ||
+                  attempt.status === 'auto_submitted' ||
+                  attempt.status === 'abandoned',
+              ).length,
+              onExit: roundSettings.onExit,
               maxAttempts: roundSettings.maxAttempts,
               passRequired: roundSettings.passRequired,
               passed: latestResult ? resultClearsRound(latestResult, roundSettings, false) : null,
@@ -267,7 +273,8 @@ export async function listMyActivities(
       );
 
       const attemptsUsed = attempts.filter(
-        (a) => a.status === 'submitted' || a.status === 'auto_submitted',
+        (a) =>
+          a.status === 'submitted' || a.status === 'auto_submitted' || a.status === 'abandoned',
       ).length;
       const extraAttempts = activity.reattemptGrants.length;
       const maxAttempts = quizSettings ? quizSettings.maxAttempts : null;
@@ -299,6 +306,7 @@ export async function listMyActivities(
               maxAttempts,
               extraAttempts,
               canStartAnother,
+              onExit: quizSettings?.onExit ?? 'keep_timer',
             }
           : {}),
         instructions: activity.instructions ?? null,
@@ -527,7 +535,7 @@ export async function getMyResult(organizationId: string, participantId: string,
               organizationId,
               activityId: result.activity.id,
               participantId,
-              status: { in: ['submitted', 'auto_submitted'] },
+              status: { in: ['submitted', 'auto_submitted', 'abandoned'] },
             },
           }),
           prisma.reattemptGrant.count({
@@ -547,7 +555,7 @@ export async function getMyResult(organizationId: string, participantId: string,
           activityId: result.activity.id,
           participantId,
           roundId: result.attempt.roundId,
-          status: { in: ['submitted', 'auto_submitted'] },
+          status: { in: ['submitted', 'auto_submitted', 'abandoned'] },
         },
       })
     : null;

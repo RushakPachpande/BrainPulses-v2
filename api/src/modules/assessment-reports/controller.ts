@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
 import { badRequest } from '../../lib/errors.js';
+import { importReportMarks } from '../../lib/report-marks-import.js';
 import { userActor } from '../../middleware/auth.js';
 import { parseAssessmentColumns } from './export.js';
 import * as service from './service.js';
@@ -78,6 +79,18 @@ export async function download(req: Request, res: Response, next: NextFunction) 
       requestId: req.requestId,
     });
     await respondExportOrAck(res, enqueued);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function importMarks(req: Request, res: Response, next: NextFunction) {
+  try {
+    const actor = userActor(req);
+    const file = req.file;
+    if (!file) throw badRequest('Upload the report Excel file in the multipart field “file”.');
+    const data = await importReportMarks(actor.organizationId, file.buffer);
+    res.json({ data });
   } catch (err) {
     next(err);
   }

@@ -18,6 +18,8 @@ export type AttemptAnswers = {
   disqualified: boolean;
   questionIds: string[];
   answers: Map<string, unknown>;
+  /** Manual mark when set. Null means the export uses the auto score. */
+  awarded: Map<string, number | null>;
 };
 
 export type ParticipantProfile = {
@@ -43,10 +45,15 @@ export type SummaryHeader = {
 };
 
 export type ReportLine = {
+  attemptId: string | null;
   summary: (string | number)[];
+  /** Paper order: the questions this participant was given. */
   questionIds: string[];
   answers: ReadonlyMap<string, unknown>;
+  awarded: ReadonlyMap<string, number | null>;
 };
+
+export const IMPORT_KEYS_SHEET = 'ImportKeys';
 
 export type ReportSheet = {
   sheetName: string;
@@ -240,30 +247,16 @@ export function questionMarks(
   answer: unknown,
   onPaper: boolean,
   negative: NegativeMarking,
+  awarded?: number | null,
 ): number | '' {
   if (!onPaper) return '';
+  if (awarded != null && Number.isFinite(awarded)) return awarded;
   const earned = scoreObjective(question.type, question.answerKey, answer, question.points);
   if (earned == null) return '';
   if (!hasSubmittedAnswer(question.type, answer)) return '';
   if (earned > 0) return earned;
   if (negative.enabled && negative.penalty > 0) return -negative.penalty;
   return 0;
-}
-
-export function orderQuestions(
-  ids: string[],
-  questions: Map<string, ExportQuestion>,
-): ExportQuestion[] {
-  const unique = [...new Set(ids)].filter((id) => questions.has(id));
-  unique.sort((left, right) => {
-    const a = questions.get(left)!;
-    const b = questions.get(right)!;
-    if (a.sortOrder !== b.sortOrder) return a.sortOrder - b.sortOrder;
-    const code = a.code.localeCompare(b.code);
-    if (code !== 0) return code;
-    return a.id.localeCompare(b.id);
-  });
-  return unique.map((id) => questions.get(id)!);
 }
 
 function questionHeaders(count: number): SummaryHeader[] {
@@ -297,12 +290,11 @@ export async function writeReportWorkbook(input: {
           },
         ];
 
+  const keyRows: (string | number)[][] = [];
+
   for (const spec of sheets) {
-    const ordered = orderQuestions(
-      spec.lines.flatMap((line) => line.questionIds),
-      input.questions,
-    );
-    const headers = [...input.summaryHeaders, ...questionHeaders(ordered.length)];
+    const width = spec.lines.reduce((max, line) => Math.max(max, line.questionIds.length), 0);
+    const headers = [...input.summaryHeaders, ...questionHeaders(width)];
     const sheet = workbook.addWorksheet(sanitizeSheetName(spec.sheetName), {
       views: [{ state: 'frozen', ySplit: 1 }],
     });
@@ -313,20 +305,32 @@ export async function writeReportWorkbook(input: {
     });
     for (const line of spec.lines) {
       const cells: (string | number)[] = [...line.summary];
-      const paper = new Set(line.questionIds);
-      for (const question of ordered) {
-        const included = paper.has(question.id);
+      for (let index = 0; index < width; index += 1) {
+        const id = line.questionIds[index];
+        const question = id ? input.questions.get(id) : undefined;
+        if (!question) {
+          cells.push('', '', '', '');
+          continue;
+        }
         const answer = line.answers.get(question.id);
         cells.push(
           question.question,
-          formatStudentAnswer(question, answer, included),
+          formatStudentAnswer(question, answer, true),
           formatCorrectAnswer(question),
-          questionMarks(question, answer, included, spec.negative),
+          questionMarks(question, answer, true, spec.negative, line.awarded.get(question.id)),
         );
+        if (line.attemptId) {
+          keyRows.push([line.attemptId, index + 1, question.id, question.question]);
+        }
       }
       sheet.addRow(cells);
     }
   }
+
+  const keys = workbook.addWorksheet(IMPORT_KEYS_SHEET, { state: 'veryHidden' });
+  const keyHeader = keys.addRow(['Attempt ID', 'Q', 'Question Version ID', 'Question Text']);
+  keyHeader.font = { bold: true };
+  for (const row of keyRows) keys.addRow(row);
 
   return Buffer.from(await workbook.xlsx.writeBuffer());
 }
