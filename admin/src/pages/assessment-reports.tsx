@@ -1,16 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { ChevronLeftIcon, ChevronRightIcon, DownloadIcon, RotateCcwIcon } from 'lucide-react';
-import { DownloadReportHint } from '@/components/download-report-hint';
+import { useDeleteAttempts } from '@/components/delete-attempts-dialog';
+import { RoundSwitcher } from '@/components/round-switcher';
+import { RowActions } from '@/components/row-actions';
+import { ScoreReleasePanel } from '@/components/score-release-panel';
 import { ListPageSkeleton } from '@/components/loading-skeletons';
 import { RecordSortSelect } from '@/components/record-sort-select';
 import { ResponsiveRecords, type RecordColumn } from '@/components/responsive-records';
 import { StatusPill } from '@/components/status-pill';
 import { Toolbar, type ToolbarFilter } from '@/components/toolbar';
 import { useConfirm } from '@/components/use-confirm';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import {
@@ -32,15 +34,17 @@ import { PageHeaderActions } from '@/contexts/page-header';
 import { useContainerNarrow } from '@/hooks/use-container-narrow';
 import { useOrgId } from '@/hooks/use-org-id';
 import { canEditKind, canFullKind } from '@/lib/access';
+import { ApiError } from '@/lib/api-client';
 import { adminQueryKeys } from '@/lib/query-keys';
 import {
   downloadAssessmentReport,
   getAssessmentReport,
+  getAssessmentReportDetail,
+  getAssessmentReportOverview,
   importAssessmentMarks,
   publishRoundResults,
   unpublishRoundResults,
   type AssessmentReportRow,
-  type AssessmentRoundOption,
 } from '@/services/assessment-reports';
 import { AssessmentReportSheet } from '@/pages/assessment-report-sheet';
 import { ImportMarksButton, QuizReportDownloadDialog } from '@/pages/quiz-report-download';
@@ -85,6 +89,8 @@ type ColumnKey = (typeof COLUMNS)[number]['key'];
 const HIDDEN = new Set<ColumnKey>([
   'email',
   'phone',
+  'assessment',
+  'round',
   'attemptsUsed',
   'maxScore',
   'correct',
@@ -113,7 +119,7 @@ function defaultColumns(): ColumnKey[] {
 }
 
 function assessmentColumnKey(userId: string) {
-  return columnStorageKey(`assessment:v3:${userId}`);
+  return columnStorageKey(`assessment:v4:${userId}`);
 }
 
 function readColumns(userId: string): ColumnKey[] {
@@ -138,26 +144,18 @@ function writeColumns(userId: string, columns: ColumnKey[]) {
   }
 }
 
-export function AssessmentReportsPage() {
+export function AssessmentRoundResultsPage() {
   const auth = useAuth();
   const confirm = useConfirm();
+  const navigate = useNavigate();
+  const { activityId = '', roundId = '' } = useParams();
   const orgId = useOrgId();
   const userId = auth.status === 'authenticated' ? auth.user.id : '';
   const membership = auth.status === 'authenticated' ? auth.membership : null;
   const canPublish = canFullKind(membership, 'assessment');
   const canImport = canEditKind(membership, 'assessment');
   const { narrow, ref } = useContainerNarrow();
-  const [searchParams, setSearchParams] = useSearchParams();
   const [search, setSearch] = useState('');
-  const [activityIds, setActivityIds] = useState<string[]>(() => {
-    const initial = searchParams.get('activityId');
-    return initial ? [initial] : [];
-  });
-  const [roundIds, setRoundIds] = useState<string[]>(() => {
-    const initial = searchParams.get('roundId');
-    return initial ? [initial] : [];
-  });
-  const [activityStatuses, setActivityStatuses] = useState<string[]>([]);
   const [attemptStatuses, setAttemptStatuses] = useState<string[]>([]);
   const [autoSubmitted, setAutoSubmitted] = useState<string[]>([]);
   const [sortKey, setSortKey] = useState<ColumnKey | null>(null);
@@ -174,12 +172,25 @@ export function AssessmentReportsPage() {
     if (userId) setColumns(readColumns(userId));
   }, [userId]);
 
+  const overviewQuery = useMemo(() => {
+    const params = new URLSearchParams();
+    if (activityId) params.set('activityId', activityId);
+    return params.toString();
+  }, [activityId]);
+
+  const overview = useQuery({
+    queryKey: adminQueryKeys.assessmentReportOverview(orgId, overviewQuery),
+    queryFn: ({ signal }) => getAssessmentReportOverview(overviewQuery, signal),
+    enabled: Boolean(orgId && activityId),
+  });
+  const activity = overview.data?.activities[0] ?? null;
+  const round = activity?.rounds.find((item) => item.id === roundId) ?? null;
+
   const query = useMemo(() => {
     const params = new URLSearchParams();
     if (search.trim()) params.set('q', search.trim());
-    for (const id of activityIds) params.append('activityId', id);
-    for (const id of roundIds) params.append('roundId', id);
-    for (const status of activityStatuses) params.append('activityStatus', status);
+    if (activityId) params.append('activityId', activityId);
+    if (roundId) params.append('roundId', roundId);
     for (const status of attemptStatuses) params.append('attemptStatus', status);
     for (const value of autoSubmitted) params.append('autoSubmitted', value);
     if (sortKey) {
@@ -190,13 +201,12 @@ export function AssessmentReportsPage() {
     params.set('pageSize', pageSize);
     return params.toString();
   }, [
-    activityIds,
-    activityStatuses,
+    activityId,
     attemptStatuses,
     autoSubmitted,
     page,
     pageSize,
-    roundIds,
+    roundId,
     search,
     sortDir,
     sortKey,
@@ -205,51 +215,10 @@ export function AssessmentReportsPage() {
   const { data, isPending, isError, refetch } = useQuery({
     queryKey: adminQueryKeys.assessmentReports(orgId, query),
     queryFn: ({ signal }) => getAssessmentReport(query, signal),
-    enabled: Boolean(orgId),
+    enabled: Boolean(orgId && activityId && roundId),
   });
 
-  const assessmentChoices = useMemo(() => {
-    return (data?.options.assessments ?? []).filter((item) =>
-      activityStatuses.length === 0 ? true : activityStatuses.includes(item.activityStatus),
-    );
-  }, [activityStatuses, data?.options.assessments]);
-
-  const roundChoices = useMemo(() => {
-    return (data?.options.rounds ?? []).filter((round) =>
-      activityIds.length === 0 ? true : activityIds.includes(round.activityId),
-    );
-  }, [activityIds, data?.options.rounds]);
-
-  const selectedAssessment =
-    activityIds.length === 1
-      ? (assessmentChoices.find((item) => item.id === activityIds[0]) ?? null)
-      : null;
-  const selectedRound =
-    roundIds.length === 1 ? (roundChoices.find((round) => round.id === roundIds[0]) ?? null) : null;
-  const statusBlocksProgress =
-    activityStatuses.length > 0 &&
-    activityStatuses.every((status) => status === 'expired' || status === 'inactive');
-  const inProgressAllowed =
-    !statusBlocksProgress &&
-    (selectedAssessment == null || selectedAssessment.activityStatus === 'active');
-
-  useEffect(() => {
-    if (!data) return;
-    const valid = new Set(assessmentChoices.map((item) => item.id));
-    setActivityIds((current) => {
-      const next = current.filter((id) => valid.has(id));
-      return next.length === current.length ? current : next;
-    });
-  }, [assessmentChoices, data]);
-
-  useEffect(() => {
-    if (!data) return;
-    const valid = new Set(roundChoices.map((round) => round.id));
-    setRoundIds((current) => {
-      const next = current.filter((id) => valid.has(id));
-      return next.length === current.length ? current : next;
-    });
-  }, [data, roundChoices]);
+  const inProgressAllowed = (activity?.activityStatus ?? 'active') === 'active';
 
   useEffect(() => {
     if (attemptStatuses.includes('in_progress') && !inProgressAllowed) {
@@ -258,36 +227,14 @@ export function AssessmentReportsPage() {
     }
   }, [attemptStatuses, inProgressAllowed]);
 
-  function chooseAssessments(ids: string[]) {
-    setActivityIds(ids);
-    setPage(1);
-    const next = new URLSearchParams(searchParams);
-    next.delete('activityId');
-    if (ids.length === 1) next.set('activityId', ids[0] ?? '');
-    setSearchParams(next, { replace: true });
-  }
-
-  function chooseRounds(ids: string[]) {
-    setRoundIds(ids);
-    setPage(1);
-    const next = new URLSearchParams(searchParams);
-    next.delete('roundId');
-    if (ids.length === 1) next.set('roundId', ids[0] ?? '');
-    setSearchParams(next, { replace: true });
-  }
-
   function clearFilters() {
     setSearch('');
-    setActivityIds([]);
-    setRoundIds([]);
-    setActivityStatuses([]);
     setAttemptStatuses([]);
     setAutoSubmitted([]);
     const columnsDefault = defaultColumns();
     setColumns(columnsDefault);
     if (userId) writeColumns(userId, columnsDefault);
     setPage(1);
-    setSearchParams({}, { replace: true });
   }
 
   function toggleSort(key: string) {
@@ -321,34 +268,6 @@ export function AssessmentReportsPage() {
 
   const filters: ToolbarFilter[] = [
     {
-      name: 'Assessment',
-      values: activityIds.filter((id) => assessmentChoices.some((item) => item.id === id)),
-      onValuesChange: chooseAssessments,
-      options: assessmentChoices.map((item) => ({ value: item.id, label: item.name })),
-    },
-    {
-      name: 'Round',
-      values: roundIds.filter((id) => roundChoices.some((round) => round.id === id)),
-      onValuesChange: chooseRounds,
-      options: roundChoices.map((round) => ({
-        value: round.id,
-        label: activityIds.length === 1 ? round.name : `${round.assessmentName} · ${round.name}`,
-      })),
-    },
-    {
-      name: 'Assessment status',
-      values: activityStatuses,
-      onValuesChange: (values) => {
-        setActivityStatuses(values);
-        setPage(1);
-      },
-      options: [
-        { value: 'active', label: 'Active' },
-        { value: 'expired', label: 'Expired' },
-        { value: 'inactive', label: 'Inactive' },
-      ],
-    },
-    {
       name: 'Attempt status',
       values: attemptStatuses.filter((status) => status !== 'in_progress' || inProgressAllowed),
       onValuesChange: (values) => {
@@ -375,8 +294,9 @@ export function AssessmentReportsPage() {
     },
   ];
 
-  const recordColumns: RecordColumn<AssessmentReportRow>[] = COLUMNS.filter((column) =>
-    columns.includes(column.key),
+  const recordColumns: RecordColumn<AssessmentReportRow>[] = COLUMNS.filter(
+    (column) =>
+      columns.includes(column.key) && column.key !== 'assessment' && column.key !== 'round',
   ).map((column) => ({
     key: column.key,
     label: column.label,
@@ -395,7 +315,7 @@ export function AssessmentReportsPage() {
 
   const summary = data?.summary;
   const metrics = [
-    ['Registered', summary ? String(summary.registered) : '—', 'Student rounds in view'],
+    ['Registered', summary ? String(summary.registered) : '—', 'Students on this round'],
     ['Completed', summary ? String(summary.completed) : '—', 'Submitted at least once'],
     ['Not started', summary ? String(summary.notStarted) : '—', 'Never started this round'],
     [
@@ -412,62 +332,40 @@ export function AssessmentReportsPage() {
   const start = total === 0 ? 0 : (currentPage - 1) * size + 1;
   const end = Math.min(currentPage * size, total);
   const pageCount = data?.page.pageCount ?? 1;
-  const noRegistrations = Boolean(data && data.options.assessments.length === 0);
-  const pendingWithheld = (selectedRound?.withheldCount ?? 0) > 0;
-  const holdsScores =
-    selectedRound?.scoreRelease === 'after_publish' &&
-    (!selectedRound.resultsPublishedAt || pendingWithheld);
-  /** Legacy after_submit rows may still be withheld from the old manual-text hold. */
-  const legacyHeld =
-    (selectedRound?.withheldCount ?? 0) > 0 && selectedRound?.scoreRelease === 'after_submit';
-  const showPublish = Boolean(
-    selectedRound && (selectedRound.scoreRelease === 'after_publish' || legacyHeld),
-  );
-  const canPublishNow = Boolean(
-    selectedRound &&
-    canPublish &&
-    (legacyHeld ||
-      (selectedRound.scoreRelease === 'after_publish' &&
-        (!selectedRound.resultsPublishedAt || pendingWithheld))),
-  );
-  const canUnpublishNow = Boolean(
-    selectedRound &&
-    canPublish &&
-    selectedRound.scoreRelease === 'after_publish' &&
-    selectedRound.resultsPublishedAt,
+  const noRegistrations = Boolean(
+    data &&
+    summary?.registered === 0 &&
+    !search &&
+    attemptStatuses.length === 0 &&
+    autoSubmitted.length === 0,
   );
 
-  function roundNeedsPublish(round: AssessmentRoundOption) {
-    return (
-      round.scoreRelease === 'after_publish' &&
-      (!round.resultsPublishedAt || round.withheldCount > 0)
-    );
+  async function refreshReports() {
+    await Promise.all([refetch(), overview.refetch()]);
   }
 
-  const releasePool =
-    roundIds.length === 0
-      ? roundChoices
-      : roundChoices.filter((round) => roundIds.includes(round.id));
-  /** Every after_publish round in scope — includes fully published ones so Unpublish stays available. */
-  const releaseRounds = releasePool.filter((round) => round.scoreRelease === 'after_publish');
-  const showReleaseCard = releaseRounds.length > 0;
+  const { requestDelete, dialog: deleteDialog } = useDeleteAttempts({
+    scopeName: round?.name ?? 'this round',
+    keepsOtherRounds: true,
+    onDeleted: refreshReports,
+  });
 
-  async function onPublish(round: AssessmentRoundOption) {
-    if (!canPublish) return;
+  async function onPublish() {
+    if (!canPublish || !round) return;
     const releasingNew = Boolean(round.resultsPublishedAt) && round.withheldCount > 0;
     const ok = await confirm({
       title: `Publish results for ${round.name}?`,
       description: releasingNew
         ? `Publish ${round.withheldCount} new attempt${round.withheldCount === 1 ? '' : 's'} submitted since the last publish. Students with those attempts will see their scores.`
         : 'Every student who has submitted this round will be able to see their score and result. You can unpublish later to hide them again.',
-      confirmLabel: 'Publish results',
+      confirmLabel: releasingNew ? 'Publish new results' : 'Publish results',
     });
     if (ok !== true) return;
     setPublishing(true);
     try {
       await publishRoundResults(round.id);
       toast.success('Results published');
-      await refetch();
+      await refreshReports();
     } catch {
       toast.error("Couldn't publish results. Try again.");
     } finally {
@@ -475,8 +373,8 @@ export function AssessmentReportsPage() {
     }
   }
 
-  async function onUnpublish(round: AssessmentRoundOption) {
-    if (!canPublish) return;
+  async function onUnpublish() {
+    if (!canPublish || !round) return;
     const ok = await confirm({
       title: `Unpublish results for ${round.name}?`,
       description:
@@ -489,7 +387,7 @@ export function AssessmentReportsPage() {
     try {
       await unpublishRoundResults(round.id);
       toast.success('Results unpublished');
-      await refetch();
+      await refreshReports();
     } catch {
       toast.error("Couldn't unpublish results. Try again.");
     } finally {
@@ -497,59 +395,47 @@ export function AssessmentReportsPage() {
     }
   }
 
-  const visible = COLUMNS.filter((column) => columns.includes(column.key)).map(
-    (column) => column.key,
-  );
-  const canDownload = Boolean(data) && !isError && activityIds.length === 1;
+  async function onDeleteRow(row: AssessmentReportRow) {
+    if (row.attemptsStarted < 1) return;
+    try {
+      const detail = await getAssessmentReportDetail(row.registrationId, row.roundId, null);
+      await requestDelete({
+        participantName: row.name,
+        attempts: detail.attempts.map((attempt) => ({
+          id: attempt.id,
+          number: attempt.number,
+          score: attempt.score,
+          attemptStatus: attempt.attemptStatus,
+        })),
+      });
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Couldn't load attempts.");
+    }
+  }
+
+  const visible = COLUMNS.filter(
+    (column) =>
+      columns.includes(column.key) && column.key !== 'assessment' && column.key !== 'round',
+  ).map((column) => column.key);
+  const canDownload = Boolean(data) && !isError;
 
   return (
     <div ref={ref} className="flex flex-col gap-4">
       <PageHeaderActions>
         <div className="flex w-full flex-col items-stretch gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
-          {canPublishNow && selectedRound ? (
-            <Button
-              type="button"
-              disabled={publishing || unpublishing}
-              aria-busy={publishing}
-              onClick={() => void onPublish(selectedRound)}
-            >
-              Publish results
-            </Button>
-          ) : null}
-          {canUnpublishNow && selectedRound ? (
-            <Button
-              type="button"
-              variant="outline"
-              disabled={publishing || unpublishing}
-              aria-busy={unpublishing}
-              onClick={() => void onUnpublish(selectedRound)}
-            >
-              Unpublish results
-            </Button>
-          ) : null}
-          {canImport ? (
+          {canImport && activity ? (
             <ImportMarksButton
               kind="assessment"
-              options={(data?.options.assessments ?? []).map((item) => ({
-                id: item.id,
-                name: item.name,
-              }))}
-              selectedId={activityIds.length === 1 ? activityIds[0] : null}
+              options={[{ id: activity.id, name: activity.name }]}
+              selectedId={activity.id}
               importFile={importAssessmentMarks}
-              onImported={() => void refetch()}
+              onImported={() => void refreshReports()}
             />
           ) : null}
-          {data && activityIds.length !== 1 ? (
-            <DownloadReportHint
-              hintId="assessment-download-hint"
-              message="Choose one assessment in the Assessment filter to download its report."
-            />
-          ) : (
-            <Button type="button" disabled={!canDownload} onClick={() => setDownloadOpen(true)}>
-              <DownloadIcon data-icon="inline-start" aria-hidden="true" />
-              Download report
-            </Button>
-          )}
+          <Button type="button" disabled={!canDownload} onClick={() => setDownloadOpen(true)}>
+            <DownloadIcon data-icon="inline-start" aria-hidden="true" />
+            Download report
+          </Button>
         </div>
       </PageHeaderActions>
 
@@ -566,6 +452,39 @@ export function AssessmentReportsPage() {
         </Card>
       ) : null}
 
+      {activity && round ? (
+        <div className="flex flex-col gap-1">
+          <h2 className="text-lg font-semibold">{round.name}</h2>
+          <p className="text-sm text-muted-foreground">{activity.name}</p>
+        </div>
+      ) : null}
+
+      {activity ? (
+        <RoundSwitcher
+          rounds={activity.rounds}
+          roundId={roundId}
+          onChange={(next) => {
+            setPage(1);
+            navigate(`/assessments/${activityId}/rounds/${next}/results`);
+          }}
+        />
+      ) : null}
+
+      {round ? (
+        <ScoreReleasePanel
+          scoreRelease={round.scoreRelease}
+          resultsPublishedAt={round.resultsPublishedAt}
+          withheldCount={round.withheldCount}
+          canPublish={canPublish}
+          publishing={publishing}
+          unpublishing={unpublishing}
+          settingsHref={canImport ? `/assessments/${activityId}/edit` : null}
+          formatWhen={formatReportDate}
+          onPublish={() => void onPublish()}
+          onUnpublish={() => void onUnpublish()}
+        />
+      ) : null}
+
       {data ? (
         <>
           <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
@@ -579,119 +498,6 @@ export function AssessmentReportsPage() {
               </Card>
             ))}
           </section>
-
-          {showReleaseCard ? (
-            <Card>
-              <CardContent className="flex flex-col gap-3">
-                <div className="flex flex-col gap-1">
-                  <p className="text-sm font-medium">Score release</p>
-                  <p className="text-xs text-muted-foreground">
-                    Publish releases held scores. Unpublish hides every published score for that
-                    round until you publish again.
-                  </p>
-                </div>
-                <ul className="flex flex-col">
-                  {releaseRounds.map((round) => {
-                    const needsPublish = roundNeedsPublish(round);
-                    const isPublished = Boolean(round.resultsPublishedAt);
-                    return (
-                      <li
-                        key={round.id}
-                        className="flex flex-col gap-2 border-b border-border py-3 last:border-b-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
-                      >
-                        <div className="flex min-w-0 flex-col gap-0.5">
-                          <span className="text-sm">
-                            {round.assessmentName}
-                            <span className="text-muted-foreground"> · {round.name}</span>
-                          </span>
-                          <span className="text-xs text-muted-foreground">
-                            {isPublished && round.resultsPublishedAt && round.withheldCount > 0
-                              ? `Published ${formatReportDate(round.resultsPublishedAt)} · ${round.withheldCount} new attempt${round.withheldCount === 1 ? '' : 's'} waiting`
-                              : isPublished && round.resultsPublishedAt
-                                ? `Published ${formatReportDate(round.resultsPublishedAt)} · visible to students`
-                                : 'Not published · scores held'}
-                          </span>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          {canPublish && needsPublish ? (
-                            <Button
-                              type="button"
-                              disabled={publishing || unpublishing}
-                              aria-busy={publishing}
-                              onClick={() => void onPublish(round)}
-                            >
-                              Publish results
-                            </Button>
-                          ) : null}
-                          {canPublish && isPublished ? (
-                            <Button
-                              type="button"
-                              variant="outline"
-                              disabled={publishing || unpublishing}
-                              aria-busy={unpublishing}
-                              onClick={() => void onUnpublish(round)}
-                            >
-                              Unpublish results
-                            </Button>
-                          ) : null}
-                          {!canPublish ? (
-                            <span className="text-sm text-muted-foreground">
-                              {needsPublish ? 'Waiting to publish' : 'Published'}
-                            </span>
-                          ) : null}
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </CardContent>
-            </Card>
-          ) : null}
-
-          {showPublish && selectedRound && !showReleaseCard ? (
-            <Alert
-              className={
-                selectedRound.resultsPublishedAt && !legacyHeld && !holdsScores
-                  ? 'border-success/40 bg-success/10'
-                  : 'border-warning/40 bg-warning/10'
-              }
-            >
-              <AlertTitle>
-                {selectedRound.resultsPublishedAt && pendingWithheld
-                  ? `Published on ${formatReportDate(selectedRound.resultsPublishedAt)}. ${selectedRound.withheldCount} new attempt${selectedRound.withheldCount === 1 ? '' : 's'} waiting to publish.`
-                  : selectedRound.resultsPublishedAt && !holdsScores
-                    ? `Results published on ${formatReportDate(selectedRound.resultsPublishedAt)}. Students can see their scores.`
-                    : holdsScores
-                      ? 'Results not yet visible to students.'
-                      : 'Some results are held. Publishing them lets students continue to the next round.'}
-              </AlertTitle>
-              {canPublishNow || canUnpublishNow ? (
-                <AlertDescription className="flex flex-wrap gap-2">
-                  {canPublishNow ? (
-                    <Button
-                      type="button"
-                      disabled={publishing || unpublishing}
-                      aria-busy={publishing}
-                      onClick={() => void onPublish(selectedRound)}
-                    >
-                      Publish results
-                    </Button>
-                  ) : null}
-                  {canUnpublishNow ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={publishing || unpublishing}
-                      aria-busy={unpublishing}
-                      onClick={() => void onUnpublish(selectedRound)}
-                    >
-                      Unpublish results
-                    </Button>
-                  ) : null}
-                </AlertDescription>
-              ) : null}
-            </Alert>
-          ) : null}
 
           <Toolbar
             filters={filters}
@@ -710,7 +516,9 @@ export function AssessmentReportsPage() {
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="max-h-80 w-64 overflow-y-auto">
-                    {COLUMNS.map((column) => (
+                    {COLUMNS.filter(
+                      (column) => column.key !== 'assessment' && column.key !== 'round',
+                    ).map((column) => (
                       <DropdownMenuCheckboxItem
                         key={column.key}
                         checked={columns.includes(column.key)}
@@ -751,6 +559,18 @@ export function AssessmentReportsPage() {
                 narrow={narrow}
                 sort={{ key: sortKey, direction: sortDir, onSort: toggleSort }}
                 onRowOpen={setOpenRow}
+                actionsLabel="Actions"
+                renderActions={(row) => (
+                  <RowActions
+                    view={{ onClick: () => setOpenRow(row) }}
+                    remove={
+                      canPublish && row.attemptsStarted > 0
+                        ? { label: 'Delete attempts', onClick: () => void onDeleteRow(row) }
+                        : undefined
+                    }
+                    iconsOnly={narrow}
+                  />
+                )}
                 empty={
                   noRegistrations ? (
                     'No students have registered yet.'
@@ -827,9 +647,28 @@ export function AssessmentReportsPage() {
         </>
       ) : null}
 
+      {deleteDialog}
       <AssessmentReportSheet
         registrationId={openRow?.registrationId ?? null}
         roundId={openRow?.roundId ?? null}
+        canDelete={canPublish}
+        onDeleteAttempt={(attempt) => {
+          if (!openRow) return;
+          void requestDelete({
+            participantName: openRow.name,
+            attempts: [attempt],
+            preset: 'one',
+            attemptId: attempt.id,
+          });
+        }}
+        onDeleteAll={(attempts) => {
+          if (!openRow) return;
+          void requestDelete({
+            participantName: openRow.name,
+            attempts,
+            preset: 'round',
+          });
+        }}
         onOpenChange={(open) => {
           if (open) return;
           const id = openRow?.id;

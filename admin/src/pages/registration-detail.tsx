@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
-import { ArrowLeftIcon, Loader2Icon } from 'lucide-react';
+import { ArrowLeftIcon } from 'lucide-react';
 import { FormPageSkeleton } from '@/components/loading-skeletons';
 import { SaveButton } from '@/components/save-button';
 import { confirmSensitiveDelete, useConfirm } from '@/components/use-confirm';
@@ -18,7 +18,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Field, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import {
-  deleteAttempt,
   deleteParticipant,
   getRegistrations,
   unassignRegistrations,
@@ -138,29 +137,6 @@ export function RegistrationDetailPage({
       void navigate(base);
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : 'Could not delete registration.');
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  async function onDeleteAttempt() {
-    if (!row?.attemptId) return;
-    const inProgress = row.attempt === 'In Progress';
-    const password = await confirmSensitiveDelete(confirm, {
-      title: inProgress ? 'Delete this in-progress attempt?' : 'Delete this attempt?',
-      description: inProgress
-        ? 'Removes the open attempt so the participant can start again as if they never began. This cannot be undone.'
-        : "Removes the participant's attempt and score for this activity. They can start again as if they never attempted. This cannot be undone.",
-      confirmLabel: 'Delete attempt',
-    });
-    if (!password) return;
-    setSaving(true);
-    try {
-      await deleteAttempt(row.attemptId, password);
-      toast.success('Attempt deleted.');
-      setDirty(false);
-    } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : 'Could not delete attempt.');
     } finally {
       setSaving(false);
     }
@@ -353,20 +329,6 @@ export function RegistrationDetailPage({
                 {row.resultId ? (
                   <Button asChild variant="outline">
                     <Link to={`${reportsBase}/${row.resultId}`}>View result</Link>
-                  </Button>
-                ) : null}
-                {row.attemptId ? (
-                  <Button
-                    type="button"
-                    variant="destructive"
-                    disabled={saving}
-                    aria-busy={saving}
-                    onClick={() => void onDeleteAttempt()}
-                  >
-                    {saving ? (
-                      <Loader2Icon data-icon="inline-start" className="animate-spin" />
-                    ) : null}
-                    Delete attempt
                   </Button>
                 ) : null}
                 <Button

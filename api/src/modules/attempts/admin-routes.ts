@@ -6,11 +6,11 @@ import {
   withTenantContext,
 } from '../../middleware/auth.js';
 import { validate } from '../../middleware/validate.js';
-import { confirmPasswordSchema } from '../../lib/verify-acting-password.js';
 import * as controller from './admin-controller.js';
 import {
   activityIdParamSchema,
   attemptIdParamSchema,
+  deleteAttemptBodySchema,
   disqualifyBodySchema,
   grantReattemptBodySchema,
 } from './admin-schema.js';
@@ -36,7 +36,7 @@ adminAttemptsRouter.post(
 adminAttemptsRouter.delete(
   '/:id',
   requireOrgAccess('full'),
-  validate({ params: attemptIdParamSchema, body: confirmPasswordSchema }),
+  validate({ params: attemptIdParamSchema, body: deleteAttemptBodySchema }),
   controller.remove,
 );
 

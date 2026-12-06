@@ -13,15 +13,22 @@ import {
 import { useOrgId } from '@/hooks/use-org-id';
 import { adminQueryKeys } from '@/lib/query-keys';
 import { getAssessmentReportDetail } from '@/services/assessment-reports';
+import type { QuizReportDetail } from '@/services/quiz-reports';
 
 export function AssessmentReportSheet({
   registrationId,
   roundId,
   onOpenChange,
+  canDelete = false,
+  onDeleteAttempt,
+  onDeleteAll,
 }: {
   registrationId: string | null;
   roundId: string | null;
   onOpenChange: (open: boolean) => void;
+  canDelete?: boolean;
+  onDeleteAttempt?: (attempt: QuizReportDetail['attempts'][number]) => void;
+  onDeleteAll?: (attempts: QuizReportDetail['attempts']) => void;
 }) {
   const orgId = useOrgId();
   const [attemptId, setAttemptId] = useState<string | null>(null);
@@ -75,6 +82,9 @@ export function AssessmentReportSheet({
               detail={data}
               onSelect={setAttemptId}
               notStartedMessage="No attempts yet. This student has not started this round."
+              canDelete={canDelete}
+              onDeleteAttempt={onDeleteAttempt}
+              onDeleteAll={onDeleteAll}
             />
           ) : null}
         </div>

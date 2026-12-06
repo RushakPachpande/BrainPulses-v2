@@ -72,21 +72,30 @@ export function ModuleNav({ pathname }: { pathname: string }) {
       <div className="flex max-w-full items-center gap-1 overflow-x-auto rounded-xl border border-border bg-card p-1 shadow-sm scrollbar-none [&::-webkit-scrollbar]:hidden">
         {module.links.map((link) => {
           const Icon = link.icon;
+          const reportRoute =
+            (link.to === '/assessments/reports' &&
+              (/^\/assessments\/[^/]+\/rounds\/[^/]+\/results$/.test(pathname) ||
+                pathname.startsWith('/assessments/reports/'))) ||
+            (link.to === '/quizzes/reports' &&
+              (/^\/quizzes\/[^/]+\/results$/.test(pathname) ||
+                pathname.startsWith('/quizzes/reports/')));
           return (
             <NavLink
               key={link.to}
               to={link.to}
               end={link.end}
               aria-label={link.label}
-              className={({ isActive }) =>
-                cn(
+              aria-current={reportRoute ? 'page' : undefined}
+              className={({ isActive }) => {
+                const active = isActive || reportRoute;
+                return cn(
                   'inline-flex min-h-(--control-h) shrink-0 items-center justify-center gap-2 rounded-lg border border-transparent px-3.5 text-sm font-medium transition-colors duration-150',
                   'text-muted-foreground hover:bg-muted hover:text-foreground',
                   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card',
-                  isActive &&
+                  active &&
                     'border-border bg-accent text-accent-foreground shadow-sm hover:bg-accent hover:text-accent-foreground',
-                )
-              }
+                );
+              }}
             >
               <Icon className="size-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
               <span>{link.label}</span>

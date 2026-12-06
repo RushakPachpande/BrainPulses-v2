@@ -21,6 +21,13 @@ Queue knobs (optional; code defaults exist): `QUEUE_INLINE`, `QUEUE_CONCURRENCY`
 `QUEUE_MAX_WAITING`, `QUEUE_JOB_ATTEMPTS`, `QUEUE_BACKOFF_MS`, `QUEUE_JOB_TIMEOUT_MS`.
 Local/dev runs jobs in the API process; production uses `QUEUE_INLINE=false` plus the PM2 worker.
 
+Integration knobs (see the templates for defaults):
+
+- **SMS OTP:** `TWILIO_ENABLED=false` prints OTPs in the API console instead of sending SMS.
+- **Email:** `EMAIL_TRANSPORT` (`log` records the subject only and is the development default; `live` calls the provider), `SETTINGS_ENCRYPTION_KEY` (32-byte base64 key for encrypted mailbox secrets; required in production), `API_PUBLIC_URL` (OAuth redirect base; must match the redirect URI registered with Microsoft / Google / Zoho). See [`ops/EMAIL_ACCOUNTS_OAUTH.md`](ops/EMAIL_ACCOUNTS_OAUTH.md).
+- **Links back to the SPAs:** `ADMIN_APP_URL` (after OAuth connect) and `PARTICIPANT_APP_URL` (login links in registration emails).
+- **Limits:** `RATE_LIMIT_MAX_ACTOR`, `RATE_LIMIT_MAX_IP`, `DATABASE_POOL_MAX`, `UPLOAD_DIR`.
+
 PM2 starts with `--env production` so `NODE_ENV=production` before load-env runs.
 
 ## Admin / Participant (Vite)

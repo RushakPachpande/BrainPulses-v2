@@ -1712,6 +1712,7 @@ export async function deleteAttemptAdmin(
   organizationId: string,
   actor: WipeActor,
   attemptId: string,
+  scope: 'one' | 'round' = 'round',
 ) {
   const existing = await prisma.attempt.findFirst({
     where: { organizationId, id: attemptId },
@@ -1733,6 +1734,7 @@ export async function deleteAttemptAdmin(
       roundId: existing.roundId,
       activityKind: existing.activity.kind,
       resultId: existing.result?.id ?? null,
+      scope,
     }),
   );
 
@@ -1749,6 +1751,7 @@ export async function deleteAttemptAdmin(
       roundId: existing.roundId,
       status: existing.status,
       attemptsRemoved,
+      scope,
       participantName: existing.participant.name,
       activityName: existing.activity.name,
     },

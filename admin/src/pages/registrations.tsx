@@ -39,13 +39,7 @@ import { ApiError } from '@/lib/api-client';
 import { canEditKind, canFullKind } from '@/lib/access';
 import { adminQueryKeys } from '@/lib/query-keys';
 import { cn } from '@/lib/utils';
-import {
-  deleteAttempt,
-  deleteParticipant,
-  getActivities,
-  getRegistrations,
-  type ActivityKind,
-} from '@/services';
+import { deleteParticipant, getActivities, getRegistrations, type ActivityKind } from '@/services';
 import { AddRegistrationDialog } from '@/pages/add-registration-dialog';
 import type { RegistrationRow as Registration } from '@/services/types';
 
@@ -165,26 +159,6 @@ export function RegistrationsPage({ kind }: { kind: ActivityKind }) {
     }
   }
 
-  async function onDeleteAttempt(row: Registration) {
-    if (!row.attemptId) return;
-    const inProgress = row.attempt === 'In Progress';
-    const password = await confirmSensitiveDelete(confirm, {
-      title: inProgress ? 'Delete this in-progress attempt?' : 'Delete this attempt?',
-      description: inProgress
-        ? 'Removes the open attempt so the participant can start again as if they never began. This cannot be undone.'
-        : "Removes the participant's attempt and score. They can start again as if they never attempted. This cannot be undone.",
-      confirmLabel: 'Delete attempt',
-    });
-    if (!password) return;
-    try {
-      await deleteAttempt(row.attemptId, password);
-      toast.success('Attempt deleted.');
-      await queryClient.invalidateQueries({ queryKey: ['admin', 'registrations'] });
-      await queryClient.invalidateQueries({ queryKey: ['admin', 'results'] });
-    } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : 'Could not delete attempt.');
-    }
-  }
   const [search, setSearch] = useState('');
   const [activity, setActivity] = useState<string[]>([]);
   const [assignment, setAssignment] = useState<string[]>([]);
@@ -454,16 +428,6 @@ export function RegistrationsPage({ kind }: { kind: ActivityKind }) {
                     ? {
                         onClick: () => {
                           void onDeleteRegistration(row);
-                        },
-                      }
-                    : undefined
-                }
-                remove={
-                  canFull && row.attemptId
-                    ? {
-                        label: 'Delete attempt',
-                        onClick: () => {
-                          void onDeleteAttempt(row);
                         },
                       }
                     : undefined

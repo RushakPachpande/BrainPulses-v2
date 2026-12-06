@@ -4,6 +4,11 @@ import { writeAudit } from '../../lib/audit.js';
 import { badRequest, notFound } from '../../lib/errors.js';
 import { prisma } from '../../lib/prisma.js';
 import { parseQuizSettings } from '../../lib/quiz-settings.js';
+import {
+  buildQuizOverview,
+  type AttemptCountRow,
+  type OverviewQuery,
+} from '../../lib/report-overview.js';
 import { loadAttemptQuestions, loadParticipantProfiles } from '../../lib/report-export-data.js';
 import type { QuizActivityExport, QuizExportContext } from './export.js';
 import { assertActivityAccess } from '../activities/service.js';
@@ -49,6 +54,7 @@ type QuizOption = {
 
 type Loaded = {
   rows: ReportRow[];
+  withheldByActivity: Record<string, number>;
   options: {
     contests: { id: string; name: string }[];
     quizzes: QuizOption[];
@@ -272,6 +278,7 @@ export async function loadQuizReport(
 
   return {
     rows,
+    withheldByActivity: Object.fromEntries(withheldByActivity),
     options: {
       contests: [...contests.entries()]
         .map(([id, name]) => ({ id, name }))
@@ -343,6 +350,62 @@ async function loadBreakdowns(
     result.set(attemptId, { correct, wrong, skipped, negative: negativeMarks });
   }
   return result;
+}
+
+export async function listQuizReportOverview(
+  organizationId: string,
+  actor: QuizReportActor,
+  query: OverviewQuery,
+) {
+  const [loaded, activities] = await Promise.all([
+    loadQuizReport(organizationId, actor),
+    prisma.activity.findMany({
+      where: { organizationId, kind: 'quiz' },
+      select: {
+        id: true,
+        name: true,
+        status: true,
+        startsAt: true,
+        endsAt: true,
+        settings: true,
+        resultsPublishedAt: true,
+        contest: { select: { name: true } },
+      },
+      orderBy: { name: 'asc' },
+    }),
+  ]);
+  const rows: AttemptCountRow[] = loaded.rows.map((row) => ({
+    activityId: row.activityId,
+    attemptStatus: row.attemptStatus,
+    percent: row.percent,
+    result: row.result,
+  }));
+  const overview = buildQuizOverview(
+    activities.map((activity) => {
+      const displayStatus = activityStatusDisplay(
+        activity.status,
+        activity.startsAt,
+        activity.endsAt,
+      );
+      const settings = parseQuizSettings(activity.settings);
+      return {
+        id: activity.id,
+        name: activity.name,
+        contestName: activity.contest?.name ?? null,
+        activityStatus: reportQuizStatus(displayStatus),
+        displayStatus,
+        scoreRelease: settings.scoreRelease,
+        resultsPublishedAt: activity.resultsPublishedAt?.toISOString() ?? null,
+        withheldCount: loaded.withheldByActivity[activity.id] ?? 0,
+      };
+    }),
+    rows,
+    query,
+  );
+  if (query.activityId && overview.activities.length === 0) {
+    throw notFound('Quiz not found.');
+  }
+  return overview;
 }
 
 export async function listQuizReports(

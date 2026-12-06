@@ -1,4 +1,4 @@
-> **Current authoritative tokens:** `admin/src/styles/tokens.css` and `client/src/styles/tokens.css` are application-local and imported after each app stylesheet. This document retains existing component and layout guidance. Each app has its own `docs/design-system/README.md` for brand usage.
+> **Current authoritative tokens:** `admin/src/styles/tokens.css` is application-local and imported after the admin stylesheet. The participant app styles itself from `participant/src/styles.css` and `participant/src/styles/*.css`; its `tokens.css` is kept but not imported. This document retains existing component and layout guidance. Each app has its own `docs/design-system/README.md` for brand usage.
 
 # DESIGN.md --- Quiz & Assessment Platform
 

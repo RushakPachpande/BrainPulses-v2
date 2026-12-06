@@ -57,10 +57,16 @@ export function DetailBody({
   detail,
   onSelect,
   notStartedMessage = 'No attempts yet. This student registered but has not started the quiz.',
+  canDelete = false,
+  onDeleteAttempt,
+  onDeleteAll,
 }: {
   detail: QuizReportDetail;
   onSelect: (attemptId: string) => void;
   notStartedMessage?: string;
+  canDelete?: boolean;
+  onDeleteAttempt?: (attempt: QuizReportDetail['attempts'][number]) => void;
+  onDeleteAll?: (attempts: QuizReportDetail['attempts']) => void;
 }) {
   return (
     <div className="flex flex-col gap-4 px-4 pb-6">
@@ -95,7 +101,14 @@ export function DetailBody({
 
       {detail.attempts.length > 0 ? (
         <div className="flex flex-col gap-2">
-          <h3 className="text-sm font-semibold">All attempts</h3>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold">All attempts</h3>
+            {canDelete && onDeleteAll ? (
+              <Button type="button" variant="outline" onClick={() => onDeleteAll(detail.attempts)}>
+                Delete all attempts
+              </Button>
+            ) : null}
+          </div>
           <div className="overflow-x-auto rounded-lg border">
             <Table>
               <TableHeader>
@@ -110,6 +123,7 @@ export function DetailBody({
                     'Submitted',
                     'Auto-submitted',
                     'Attempt status',
+                    ...(canDelete ? ['Actions'] : []),
                   ].map((label) => (
                     <TableHead key={label} className="whitespace-nowrap">
                       {label}
@@ -189,6 +203,20 @@ export function DetailBody({
                     <TableCell>
                       <AttemptStatusText status={attempt.attemptStatus} />
                     </TableCell>
+                    {canDelete && onDeleteAttempt ? (
+                      <TableCell>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            onDeleteAttempt(attempt);
+                          }}
+                        >
+                          Delete attempt
+                        </Button>
+                      </TableCell>
+                    ) : null}
                   </TableRow>
                 ))}
               </TableBody>
@@ -279,9 +307,15 @@ export function DetailBody({
 export function QuizReportSheet({
   registrationId,
   onOpenChange,
+  canDelete = false,
+  onDeleteAttempt,
+  onDeleteAll,
 }: {
   registrationId: string | null;
   onOpenChange: (open: boolean) => void;
+  canDelete?: boolean;
+  onDeleteAttempt?: (attempt: QuizReportDetail['attempts'][number]) => void;
+  onDeleteAll?: (attempts: QuizReportDetail['attempts']) => void;
 }) {
   const orgId = useOrgId();
   const [attemptId, setAttemptId] = useState<string | null>(null);
@@ -323,7 +357,15 @@ export function QuizReportSheet({
               </Button>
             </div>
           ) : null}
-          {data ? <DetailBody detail={data} onSelect={setAttemptId} /> : null}
+          {data ? (
+            <DetailBody
+              detail={data}
+              onSelect={setAttemptId}
+              canDelete={canDelete}
+              onDeleteAttempt={onDeleteAttempt}
+              onDeleteAll={onDeleteAll}
+            />
+          ) : null}
         </div>
       </SheetContent>
     </Sheet>

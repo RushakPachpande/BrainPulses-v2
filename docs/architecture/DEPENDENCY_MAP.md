@@ -106,6 +106,8 @@ Router: `requireAuth`, `requireUser`, `withTenantContext`, then `requireOrgAcces
 
 ## 5. Attempt start, save, submit
 
+Since this audit the router also exposes `POST /:id/advance` (forward-only navigation) and `POST /:id/abandon` (exit behaviour). They are not traced below.
+
 **Verified** path: [`api/src/modules/attempts/routes.ts`](../../api/src/modules/attempts/routes.ts).
 
 `requireAuth`, `requireParticipant`, `withTenantContext`, then:
@@ -123,14 +125,14 @@ Scoring uses server-side `scoreObjective` and question versions. Participant vis
 
 **Verified**
 
-- Admin and client call the API through their own `api-client` modules. Admin data reads in [`admin/src/services/index.ts`](../../admin/src/services/index.ts) use fixtures only when `VITE_USE_FIXTURES=true`. The tracked example sets that flag to `false`.
-- Admin routes live in [`admin/src/routes/index.tsx`](../../admin/src/routes/index.tsx). Client routes live in [`client/src/App.tsx`](../../client/src/App.tsx). Both wrap authenticated trees in `RequireAuth`.
+- Admin and participant call the API through their own `api-client` modules. Admin data reads in [`admin/src/services/index.ts`](../../admin/src/services/index.ts) use fixtures only when `VITE_USE_FIXTURES=true`. The tracked example sets that flag to `false`.
+- Admin route elements live in [`admin/src/routes/app-routes.tsx`](../../admin/src/routes/app-routes.tsx) (router created in `index.tsx`). Participant routes live in [`participant/src/App.tsx`](../../participant/src/App.tsx). Both wrap authenticated trees in `RequireAuth`. (Updated 2026-12-06: the audit traced the since-removed `client/` app.)
 - Controllers in activities, banks, and attempts call module services. They do not import Prisma.
 - `api/graphify-out` and `graphify-out/` are generated and gitignored. Do not treat them as source.
 
 **Unknown**
 
 - Circular import graph was not computed with a bundler analyzer in this pass.
-- No root `.github` workflow exists in this clone, so CI does not currently enforce this map.
+- At audit time no root `.github` workflow existed. `.github/workflows/check.yml` now exists but is `workflow_dispatch` only, so CI does not enforce this map on every push.
 
 **Recheck 2026-10-24, later the same day.** Route tracing closed the mismatch question. `withTenantContext` is the only `tenantStore.run` caller, and it uses `req.actor.organizationId`. Services and the audit router pass that same id. Organization selection and file download run outside tenant context. The throw stays as defense in depth and still becomes HTTP 500 if a future caller hits it. `createMany` rows are now passed through `withTenantOrganization`, which throws if the row names another organization instead of letting the row overwrite the injected id.

@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useState, type CSSProperties } from 'react';
-import { NavLink, Outlet, useLocation, useMatch, useNavigate } from 'react-router';
+import { Link, NavLink, Outlet, useLocation, useMatch, useNavigate } from 'react-router';
 import {
   ChevronDownIcon,
   CircleHelpIcon,
@@ -118,6 +118,24 @@ function isNavChildActive(
   siblings: NavChildItem[],
 ): boolean {
   if (pathname === child.to) return true;
+  if (
+    child.to === '/assessments/reports' &&
+    /^\/assessments\/[^/]+\/rounds\/[^/]+\/results$/.test(pathname)
+  ) {
+    return true;
+  }
+  if (child.to === '/quizzes/reports' && /^\/quizzes\/[^/]+\/results$/.test(pathname)) {
+    return true;
+  }
+  if (
+    child.to === '/assessments' &&
+    /^\/assessments\/[^/]+\/rounds\/[^/]+\/results$/.test(pathname)
+  ) {
+    return false;
+  }
+  if (child.to === '/quizzes' && /^\/quizzes\/[^/]+\/results$/.test(pathname)) {
+    return false;
+  }
 
   const underChild = pathname.startsWith(`${child.to}/`);
   const underParent = pathname.startsWith(`${parentTo}/`);
@@ -217,14 +235,13 @@ function NavItem({ item, pathname }: { item: NavGroupItem; pathname: string }) {
                     size="md"
                     className="h-auto min-h-9 px-2.5 py-2 text-[0.8125rem] font-normal text-sidebar-foreground/90"
                   >
-                    <NavLink
+                    <Link
                       to={child.to}
-                      end={child.end}
                       tabIndex={expanded ? undefined : -1}
                       aria-current={active ? 'page' : undefined}
                     >
                       <span>{child.label}</span>
-                    </NavLink>
+                    </Link>
                   </SidebarMenuSubButton>
                 </SidebarMenuSubItem>
               );

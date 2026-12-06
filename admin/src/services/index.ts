@@ -1362,14 +1362,18 @@ export async function deleteResult(resultId: string, password: string) {
 }
 
 /** Deletes an attempt of any status (including in_progress). */
-export async function deleteAttempt(attemptId: string, password: string) {
+export async function deleteAttempt(
+  attemptId: string,
+  password: string,
+  scope: 'one' | 'round' = 'round',
+) {
   if (useFixtures) {
     invalidateAdmin(['results', 'resultsSummary', 'registrations', 'dashboard']);
     return { id: attemptId, deleted: true as const };
   }
   const data = await apiRequest<{ data: { id: string; deleted: true } }>(
     `/api/admin/attempts/${attemptId}`,
-    { method: 'DELETE', body: JSON.stringify({ password }) },
+    { method: 'DELETE', body: JSON.stringify({ password, scope }) },
   );
   invalidateAdmin(['results', 'resultsSummary', 'registrations', 'dashboard']);
   return data.data;

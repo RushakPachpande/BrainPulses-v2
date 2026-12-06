@@ -1,6 +1,6 @@
 # BrainPulses · Design System
 
-**Version:** 1.0 · **Scope:** Client web app · **Brand master:** `../../../assets/brainpulses.svg` in the repository, deployed as `public/brand.svg`
+**Version:** 1.0 · **Scope:** Participant web app · **Brand master:** `../../../assets/brainpulses.svg` in the repository, deployed as `public/brand.svg`
 
 BrainPulses is a professional quiz and assessment platform. Its visual design should be quiet, accessible, dependable and optimized for dense admin work and distraction-free participant attempts. The uploaded SVG is the only master artwork. Its flat background is `#45058F` (Royal Violet); its nearly white paths are part of the SVG and must not be recreated or recolored arbitrarily.
 
@@ -10,10 +10,10 @@ BrainPulses is a professional quiz and assessment platform. Its visual design sh
 | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
 | `api/`                                | **Authoritative** accounts, access rules, quiz and assessment logic, answers, scoring, registrations, submissions and reports | No UI/CSS tokens; validate and authorize in the API                     |
 | `admin/`                              | Operator dashboard, quiz and assessment builders, registration management, assignment rules, reporting and system settings    | shadcn / Radix components, Tailwind v4, semantic CSS tokens, light/dark |
-| `client/`                             | Participant login/registration, quiz and assessment attempts, progress and results                                            | Existing CSS component patterns, same semantic CSS tokens, light/dark   |
-| Each frontend `src/styles/tokens.css` | App-local CSS tokens and light/dark variables                                                                                 | No imports from the repository root or the other frontend               |
+| `participant/`                        | Participant login/registration, quiz and assessment attempts, progress and results                                            | App-local CSS in `src/styles/*.css`, light/dark                         |
+| Each frontend `src/styles/`           | App-local CSS tokens and light/dark variables                                                                                 | No imports from the repository root or the other frontend               |
 
-**Canonical token file for this app:** [`src/styles/tokens.css`](../../src/styles/tokens.css). It is imported **after** the existing app stylesheet by `client/src/main.tsx`. This deliberate ordering preserves legacy layout CSS while making the shared variables authoritative. Some historical theme declarations still exist in the app stylesheets and are superseded by this file; do not edit those old declarations to change the design system. New components should not add more token blocks.
+**Live styles for this app:** `src/main.tsx` imports [`src/styles.css`](../../src/styles.css), which pulls in [`src/styles/portal.css`](../../src/styles/portal.css); pages add `login.css`, `login-bulb.css`, and `register.css`. [`src/styles/tokens.css`](../../src/styles/tokens.css) mirrors the admin tokens below but is **not imported** by the app today, so the palette table describes the intended shared tokens rather than what `portal.css` renders. New components should not add more token blocks.
 
 To export the current variables as JSON for design tooling, run `npm run design:tokens` from this app. `docs/design-system/tokens.json` is **generated output**; edit the CSS and regenerate, not the JSON. Token syntax is CSS custom properties, so runtime theme selection works without modifying app internals. Some variables intentionally reference other variables and are not literal hex strings.
 
@@ -59,7 +59,7 @@ The brand tonal ramp is `--brand-50` through `--brand-900` (`--brand-600` matche
 | ---------------- | ------------------------------------------ | ---------------------- | -------------------------------------------------------------------------- |
 | Action buttons   | `components/ui/button`                     | existing `.btn`        | Primary, secondary, outline, ghost, destructive; explicit loading/disabled |
 | Text field       | shadcn Input and Field                     | labeled form controls  | Persistent label, hint, inline error, visible focus                        |
-| Select           | Radix Select                               | existing client Select | Keyboard-operable, avoid browser-only hover reliance                       |
+| Select           | Radix Select                               | participant Select     | Keyboard-operable, avoid browser-only hover reliance                       |
 | Status           | `StatusPill`                               | `Status`               | Word + tone; distinguish draft, pending, failed, completed                 |
 | Panels           | Card family                                | `.panel`               | Shared surfaces and borders, consistent spacing                            |
 | Question options | production quiz builder / attempt controls | `pages/attempt`        | Clearly selected state, not hue-only; recover previous answer              |

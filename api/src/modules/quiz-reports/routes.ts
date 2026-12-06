@@ -11,6 +11,7 @@ import * as controller from './controller.js';
 import {
   activityParamSchema,
   detailQuerySchema,
+  quizOverviewQuerySchema,
   quizReportExportQuerySchema,
   quizReportQuerySchema,
   registrationParamSchema,
@@ -20,6 +21,12 @@ export const quizReportsRouter = Router();
 
 quizReportsRouter.use(requireAuth, requireUser, withTenantContext);
 
+quizReportsRouter.get(
+  '/overview',
+  requireOrgAccess('view'),
+  validate({ query: quizOverviewQuerySchema }),
+  controller.overview,
+);
 quizReportsRouter.get(
   '/',
   requireOrgAccess('view'),

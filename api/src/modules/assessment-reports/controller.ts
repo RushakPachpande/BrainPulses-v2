@@ -15,6 +15,21 @@ function actorOf(req: Request) {
   };
 }
 
+export async function overview(req: Request, res: Response, next: NextFunction) {
+  try {
+    const actor = userActor(req);
+    res.json({
+      data: await service.listAssessmentReportOverview(
+        actor.organizationId,
+        actorOf(req),
+        req.query as never,
+      ),
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
 export async function list(req: Request, res: Response, next: NextFunction) {
   try {
     const actor = userActor(req);

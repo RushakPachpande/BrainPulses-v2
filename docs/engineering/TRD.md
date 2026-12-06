@@ -1,43 +1,39 @@
 # Technical Requirements Document (TRD)
 
-**Status:** Admin, participant client, and API are implemented for local development. Hosting and some operational choices remain proposals. Critical request flows are in [../architecture/DEPENDENCY_MAP.md](../architecture/DEPENDENCY_MAP.md).
+**Status:** Admin, participant, and API are implemented for local development and VPS deploy (the legacy `client/` app has been removed). Hosting and some operational choices remain proposals. Critical request flows are in [../architecture/DEPENDENCY_MAP.md](../architecture/DEPENDENCY_MAP.md).
 
 ## 1. Current stack
 | Area | Current |
 |---|---|
+| Apps | `admin/` (port 5173), `participant/` (port 5174), `api/` (port 3002) |
 | UI/language | React 19, TypeScript 6 |
 | Build | Vite 8 |
 | CSS | Tailwind CSS v4, CSS variables |
-| Components | shadcn/ui local components, Radix UI |
+| Components | Admin: shadcn/ui local components, Radix UI. Participant: app-local components and CSS |
 | Icons | `lucide-react` |
-| Routing | `react-router` |
+| Routing / data fetching | `react-router`, TanStack Query |
 | Charts/toasts | Recharts / Sonner |
 | Utilities | class-variance-authority, `cn` |
-| Quality | ESLint, Prettier, TypeScript |
-| Runtime | Node.js >= 22 |
-| App | `admin/` |
-| Data | Fixtures in `admin/src/services/fixtures.ts`, mapped in `services/index.ts` |
+| API | Express 5, Prisma, PostgreSQL 18, Redis 8, BullMQ worker, Zod validation |
+| Quality | ESLint, Prettier, TypeScript; Vitest (admin, participant), `node:test` (API) |
+| Runtime | Node.js >= 22; PM2 + nginx on the VPS |
+| Data | Live API. Admin fixtures in `admin/src/services/fixtures.ts` only when `VITE_USE_FIXTURES=true` in DEV |
 
 ## 2. Current architecture
 ```text
-Browser → admin React app → Router → AdminLayout/pages
-                              ├─ shadcn/ui local components
-                              ├─ theme/page-header contexts
-                              └─ services → API (fixtures only when VITE_USE_FIXTURES=true)
+Browser → admin / participant React app → Router → pages
+                                            └─ services → /api (Vite proxy in dev)
+                                                     │
+                                  api/ (Express) ── auth, tenant scope, validation, audit
+                                       ├─ Prisma → PostgreSQL
+                                       ├─ Redis (sessions, OTP, cache)
+                                       └─ BullMQ → worker (imports, exports, mail, SMS)
 ```
 
-`api/` is Express with Prisma, PostgreSQL, and Redis. It is the server-side auth, tenant, and assessment boundary. The fixture diagram that used to stand here described only the optional fixture path.
+`api/` is the server-side auth, tenant, and assessment boundary. Module inventory: [../architecture/API_STRUCTURE.md](../architecture/API_STRUCTURE.md). Data model: [../architecture/DB_STRUCTURE.md](../architecture/DB_STRUCTURE.md).
 
-## 3. Target architecture (proposed)
-```text
-Browser SPA → typed API client → trusted API/server functions
-                                  ├─ session validation
-                                  ├─ authorization/tenant scope
-                                  ├─ input/domain validation
-                                  ├─ audit events
-                                  └─ data access → relational DB + object storage
-```
-**Decision required:** backend approach (Supabase-only, separate API, hybrid), auth, tenancy, database, storage and hosting.
+## 3. Open decisions
+Cloud identity provider / MFA, object storage (uploads are on local disk today), monitoring, and backup/restore drills.
 
 ## 4. Principles
 Keep route components focused; use shared shadcn/domain components; centralize API access in typed services; keep business rules out of presentation; validate at boundaries; use one navigation/permission configuration; avoid duplicate libraries; refactor incrementally; keep fixture mode explicit.
@@ -63,4 +59,4 @@ Never commit `.env` or secrets. Vite-exposed variables are public. Separate loca
 Accessibility target WCAG 2.2 AA; responsive from 360 px to wide desktop; server-enforced security; recoverable errors; performance baselines measured on realistic data; privacy-safe observability; availability/RPO/RTO defined by business/operations.
 
 ## 8. Validation commands
-`npm run typecheck:admin`, `npm run lint:admin`, `npm run format:check:admin`, `npm run build:admin`, or `npm run check:admin`. Report only commands actually run.
+Per package: `npm run check:api`, `npm run check:admin`, `npm run check:participant`, plus `test:*` for each. All at once: `npm run check`. Report only commands actually run.

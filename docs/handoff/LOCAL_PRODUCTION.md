@@ -1,18 +1,20 @@
 # Local production-like stack — BrainPulses v2.0
 
-Run Admin, Participant Client, and API against Docker Postgres/Redis with the seeded organizations. This is the supported way to test end-to-end before cloud hosting.
+Run Admin, Participant, and API against Docker Postgres/Redis with the seeded organizations. This is the supported way to test end-to-end before cloud hosting.
 
 ## Ports
 
-| Service               | Loopback              | LAN (same Wi‑Fi / Ethernet) |
-| --------------------- | --------------------- | --------------------------- |
-| Admin (Vite)          | http://localhost:5173 | `http://<lan-ip>:5173`      |
-| Participant client (Vite) | http://localhost:5174 | `http://<lan-ip>:5174`      |
-| API                   | http://127.0.0.1:3002 | `http://<lan-ip>:3002`      |
-| Postgres              | 127.0.0.1:5434        | not published for peers     |
-| Redis                 | 127.0.0.1:6381        | not published for peers     |
+| Service            | Loopback              | LAN (same Wi‑Fi / Ethernet) |
+| ------------------ | --------------------- | --------------------------- |
+| Admin (Vite)       | http://localhost:5173 | `http://<lan-ip>:5173`      |
+| Participant (Vite) | http://localhost:5174 | `http://<lan-ip>:5174`      |
+| API                | http://127.0.0.1:3002 | `http://<lan-ip>:3002`      |
+| Postgres           | 127.0.0.1:5434        | not published for peers     |
+| Redis              | 127.0.0.1:6381        | not published for peers     |
 
-Admin, client, and API listen on `0.0.0.0` in development. Prefer the Vite Network URLs for peers; `/api` is proxied to the API on the host. Outside production, the API also accepts CORS from RFC1918 origins (in addition to `CORS_ORIGIN`). If peers cannot connect, allow inbound TCP 5173 / 5174 / 3002 in Windows Firewall.
+Optional tools (`npm run db:up:tools`): RedisInsight on `127.0.0.1:5540`, CloudBeaver on `127.0.0.1:8977`.
+
+Admin, participant, and API listen on `0.0.0.0` in development. Prefer the Vite Network URLs for peers; `/api` is proxied to the API on the host. Outside production, the API also accepts CORS from RFC1918 origins (in addition to `CORS_ORIGIN`). If peers cannot connect, allow inbound TCP 5173 / 5174 / 3002 in Windows Firewall.
 
 ## One-time setup
 
@@ -24,13 +26,10 @@ if (-not (Test-Path api\.env.dev)) { Copy-Item api\.env.dev.example api\.env.dev
 if (-not (Test-Path admin\.env.dev)) { Copy-Item admin\.env.dev.example admin\.env.dev }
 if (-not (Test-Path participant\.env.dev)) { Copy-Item participant\.env.dev.example participant\.env.dev }
 
-npm ci --prefix api
+npm run cleaninstall   # npm ci in api, admin, participant
 npm run db:up
 npm run db:migrate
 npm run db:seed
-
-npm ci --prefix admin
-npm ci --prefix client
 ```
 
 Confirm `admin/.env.dev` has `VITE_USE_FIXTURES=false` and `api/.env.dev` includes:
@@ -40,7 +39,9 @@ HOST=0.0.0.0
 CORS_ORIGIN=http://localhost:5173,http://localhost:5174
 ```
 
-## Start (three terminals)
+## Start
+
+All three in one terminal: `npm run dev`. Or one per terminal:
 
 ```powershell
 npm run dev:api
@@ -48,7 +49,7 @@ npm run dev:admin
 npm run dev:participant
 ```
 
-`npm run dev:api` starts only the HTTP API. Imports, exports, and OTP run in-process in development (no local worker). Production uses the separate PM2 worker.
+`npm run dev:api` starts only the HTTP API. Imports, exports, registration mail, and OTP run in-process in development (no local worker). Production uses the separate PM2 worker.
 
 Health checks:
 
@@ -69,7 +70,7 @@ Admin (Admin UI at http://localhost:5173):
 
 Staff accounts belong to both **NextGenInnov8** (`nextgeninnov8`) and **GreyCaps** (`greycaps`).
 
-Participants (Participant client at http://localhost:5174 — Unique ID or Phone OTP). All twelve participants belong to NextGenInnov8:
+Participants (Participant app at http://localhost:5174 — Unique ID, or Phone OTP when phone login is enabled). All twelve participants belong to NextGenInnov8:
 
 | Name        | Unique ID  | Phone (E.164)   | National number      |
 | ----------- | ---------- | --------------- | -------------------- |
@@ -96,11 +97,13 @@ npm run start:api
 npm run build:admin
 npm run start:admin
 
-npm run build:client
-npm run start:client
+npm run build:participant
+npm run start:participant
 ```
 
-For SPA preview builds, set `VITE_API_URL=http://localhost:3002` in `admin/.env` and `client/.env` (dev mode uses the Vite proxy instead).
+Production builds read `.env.prod` (then `.env`). For a local preview, set `VITE_API_URL=http://localhost:3002` in `admin/.env.prod` and `participant/.env.prod` (copy from the `.env.prod.example` templates). Dev mode uses the Vite proxy instead. See [`../ENVIRONMENT_CONFIGURATION.md`](../ENVIRONMENT_CONFIGURATION.md).
+
+To test the BullMQ worker locally, set `QUEUE_INLINE=false` in `api/.env.dev`, build the API, and run `npm run start:worker` alongside it.
 
 ## View-only admin vs Postgres readonly
 
@@ -131,20 +134,18 @@ Get-Content docs/ops/postgres-readonly-role.sql | docker exec -i brainpulses-pos
 ## Verify gates
 
 ```powershell
-npm run check:api
-npm run check:admin
-npm run test:admin
-npm run typecheck:client
-npm run build:client
+npm run check   # API, admin, and participant checks plus tests
 ```
+
+Or per package: `npm run check:api`, `npm run check:admin`, `npm run test:admin`, `npm run check:participant`, `npm run test:participant`.
 
 ## Known limitations (not cloud production)
 
-See also the QA handoff `PRODUCTION_GATES.md` themes. Still open for a public launch:
+Still open for a public launch:
 
-- No cloud IdP / MFA / password reset flows
+- No cloud IdP / MFA / self-service password reset (admins can reset another user's password)
 - Participant JWT is access-token only (sessionStorage); no refresh-cookie rotation for participants
-- File upload / CSV import UI is partially disabled (API supports bank import)
-- Hosting, CSP, monitoring, and backup drill are not configured here
+- Registration email needs a connected Microsoft / Google / Zoho mailbox; in development `EMAIL_TRANSPORT` defaults to `log` (subject logged, nothing sent). See [`../ops/EMAIL_ACCOUNTS_OAUTH.md`](../ops/EMAIL_ACCOUNTS_OAUTH.md)
+- CSP, monitoring, and backup drill are not configured in the local stack; VPS hosting is covered by [`../ops/DEPLOY.md`](../ops/DEPLOY.md)
 
 This stack is suitable for stakeholder UAT on a trusted machine with synthetic seed data.

@@ -53,8 +53,7 @@ export const pageMeta: Record<string, PageMeta> = {
   '/assessments/reports': {
     crumb: 'BrainPulses / Assessment / Reports',
     title: 'Assessment Reports & Results',
-    description:
-      "One row per student per round. Scores show each student's best attempt on that round.",
+    description: 'One row per assessment. Open a round to review participants and publish scores.',
   },
   '/quizzes': {
     crumb: 'BrainPulses / Quiz',
@@ -70,7 +69,7 @@ export const pageMeta: Record<string, PageMeta> = {
   '/quizzes/reports': {
     crumb: 'BrainPulses / Quiz / Reports',
     title: 'Quiz Reports & Results',
-    description: "One row per student per quiz. Scores show each student's best attempt.",
+    description: 'One row per quiz. Open a quiz to review participants and publish scores.',
   },
   '/settings': { crumb: 'BrainPulses / Settings / General Settings', title: 'General Settings' },
   '/settings/email-accounts': {
@@ -130,6 +129,20 @@ export function resolvePageMeta(pathname: string): PageMeta {
   }
   if (/^\/(assessments|quizzes)\/registrations\/[^/]+$/.test(pathname)) {
     return { crumb: 'BrainPulses / Registrations / View', title: 'View Registration' };
+  }
+  if (/^\/assessments\/[^/]+\/rounds\/[^/]+\/results$/.test(pathname)) {
+    return {
+      crumb: 'BrainPulses / Assessment / Reports / Round',
+      title: 'Round results',
+      description: 'Participants on this round, and the only place these scores are published.',
+    };
+  }
+  if (/^\/quizzes\/[^/]+\/results$/.test(pathname)) {
+    return {
+      crumb: 'BrainPulses / Quiz / Reports / Results',
+      title: 'Quiz results',
+      description: 'Participants on this quiz, and the only place these scores are published.',
+    };
   }
   if (/^\/(assessments|quizzes)\/reports\/[^/]+$/.test(pathname)) {
     return { crumb: 'BrainPulses / Reports / Result', title: 'View Result' };

@@ -38,7 +38,7 @@ WHERE replace(storage_path, E'\\', '/') !~ '^/uploads/';
 
 ## Frontends
 
-Admin uploads go through the API only (`apiPostFormData` / file initiate flows). Participant and client do not upload privileged catalog files.
+Admin uploads go through the API only (`apiPostFormData` / file initiate flows). The participant app does not upload privileged catalog files.
 
 ## External storage
 

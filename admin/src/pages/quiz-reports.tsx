@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { ChevronLeftIcon, ChevronRightIcon, DownloadIcon, RotateCcwIcon } from 'lucide-react';
-import { DownloadReportHint } from '@/components/download-report-hint';
+import { useDeleteAttempts } from '@/components/delete-attempts-dialog';
+import { RowActions } from '@/components/row-actions';
+import { ScoreReleasePanel } from '@/components/score-release-panel';
 import { ListPageSkeleton } from '@/components/loading-skeletons';
 import { RecordSortSelect } from '@/components/record-sort-select';
 import { ResponsiveRecords, type RecordColumn } from '@/components/responsive-records';
@@ -35,10 +37,11 @@ import { canEditKind, canFullKind } from '@/lib/access';
 import { adminQueryKeys } from '@/lib/query-keys';
 import {
   getQuizReport,
+  getQuizReportDetail,
+  getQuizReportOverview,
   importQuizMarks,
   publishQuizResults,
   unpublishQuizResults,
-  type QuizReportQuiz,
   type QuizReportRow,
 } from '@/services/quiz-reports';
 import { ImportMarksButton, QuizReportDownloadDialog } from '@/pages/quiz-report-download';
@@ -73,23 +76,17 @@ const NUMERIC = new Set<ReportColumnKey>([
   'negative',
 ]);
 
-export function QuizReportsPage() {
+export function QuizResultsPage() {
   const auth = useAuth();
   const confirm = useConfirm();
+  const { activityId = '' } = useParams();
   const orgId = useOrgId();
   const userId = auth.status === 'authenticated' ? auth.user.id : '';
   const membership = auth.status === 'authenticated' ? auth.membership : null;
   const canPublish = canFullKind(membership, 'quiz');
   const canImport = canEditKind(membership, 'quiz');
   const { narrow, ref } = useContainerNarrow();
-  const [searchParams, setSearchParams] = useSearchParams();
   const [search, setSearch] = useState('');
-  const [contestIds, setContestIds] = useState<string[]>([]);
-  const [activityIds, setActivityIds] = useState<string[]>(() => {
-    const initial = searchParams.get('activityId');
-    return initial ? [initial] : [];
-  });
-  const [quizStatuses, setQuizStatuses] = useState<string[]>([]);
   const [attemptStatuses, setAttemptStatuses] = useState<string[]>([]);
   const [autoSubmitted, setAutoSubmitted] = useState<string[]>([]);
   const [sortKey, setSortKey] = useState<ReportColumnKey | null>(null);
@@ -106,12 +103,22 @@ export function QuizReportsPage() {
     if (userId) setColumns(readStoredColumns(userId));
   }, [userId]);
 
+  const overviewQuery = useMemo(() => {
+    const params = new URLSearchParams();
+    if (activityId) params.set('activityId', activityId);
+    return params.toString();
+  }, [activityId]);
+  const overview = useQuery({
+    queryKey: adminQueryKeys.quizReportOverview(orgId, overviewQuery),
+    queryFn: ({ signal }) => getQuizReportOverview(overviewQuery, signal),
+    enabled: Boolean(orgId && activityId),
+  });
+  const quiz = overview.data?.activities[0] ?? null;
+
   const query = useMemo(() => {
     const params = new URLSearchParams();
     if (search.trim()) params.set('q', search.trim());
-    for (const id of contestIds) params.append('contestId', id);
-    for (const id of activityIds) params.append('activityId', id);
-    for (const status of quizStatuses) params.append('quizStatus', status);
+    if (activityId) params.append('activityId', activityId);
     for (const status of attemptStatuses) params.append('attemptStatus', status);
     for (const value of autoSubmitted) params.append('autoSubmitted', value);
     if (sortKey) {
@@ -121,54 +128,15 @@ export function QuizReportsPage() {
     params.set('page', String(page));
     params.set('pageSize', pageSize);
     return params.toString();
-  }, [
-    activityIds,
-    attemptStatuses,
-    autoSubmitted,
-    contestIds,
-    page,
-    pageSize,
-    quizStatuses,
-    search,
-    sortDir,
-    sortKey,
-  ]);
+  }, [activityId, attemptStatuses, autoSubmitted, page, pageSize, search, sortDir, sortKey]);
 
   const { data, isPending, isError, refetch } = useQuery({
     queryKey: adminQueryKeys.quizReports(orgId, query),
     queryFn: ({ signal }) => getQuizReport(query, signal),
-    enabled: Boolean(orgId),
+    enabled: Boolean(orgId && activityId),
   });
 
-  const quizChoices = useMemo(() => {
-    const quizzes = data?.options.quizzes ?? [];
-    return quizzes.filter((quiz) => {
-      if (contestIds.length > 0 && (!quiz.contestId || !contestIds.includes(quiz.contestId))) {
-        return false;
-      }
-      if (quizStatuses.length > 0 && !quizStatuses.includes(quiz.quizStatus)) return false;
-      return true;
-    });
-  }, [contestIds, data?.options.quizzes, quizStatuses]);
-
-  const selectedQuiz =
-    activityIds.length === 1
-      ? (quizChoices.find((quiz) => quiz.id === activityIds[0]) ?? null)
-      : null;
-  const statusBlocksProgress =
-    quizStatuses.length > 0 &&
-    quizStatuses.every((status) => status === 'expired' || status === 'inactive');
-  const inProgressAllowed =
-    !statusBlocksProgress && (selectedQuiz == null || selectedQuiz.quizStatus === 'active');
-
-  useEffect(() => {
-    if (!data) return;
-    const valid = new Set(quizChoices.map((quiz) => quiz.id));
-    setActivityIds((current) => {
-      const next = current.filter((id) => valid.has(id));
-      return next.length === current.length ? current : next;
-    });
-  }, [data, quizChoices]);
+  const inProgressAllowed = (quiz?.activityStatus ?? 'active') === 'active';
 
   useEffect(() => {
     if (attemptStatuses.includes('in_progress') && !inProgressAllowed) {
@@ -177,27 +145,14 @@ export function QuizReportsPage() {
     }
   }, [attemptStatuses, inProgressAllowed]);
 
-  function chooseQuizzes(ids: string[]) {
-    setActivityIds(ids);
-    setPage(1);
-    const next = new URLSearchParams(searchParams);
-    next.delete('activityId');
-    if (ids.length === 1) next.set('activityId', ids[0] ?? '');
-    setSearchParams(next, { replace: true });
-  }
-
   function clearFilters() {
     setSearch('');
-    setContestIds([]);
-    setActivityIds([]);
-    setQuizStatuses([]);
     setAttemptStatuses([]);
     setAutoSubmitted([]);
-    const columnsDefault = defaultColumns();
+    const columnsDefault = defaultColumns().filter((key) => key !== 'quiz' && key !== 'contest');
     setColumns(columnsDefault);
     if (userId) writeStoredColumns(userId, columnsDefault);
     setPage(1);
-    setSearchParams({}, { replace: true });
   }
 
   function toggleSort(key: string) {
@@ -229,38 +184,8 @@ export function QuizReportsPage() {
     });
   }
 
+  const hiddenOnQuiz = new Set<ReportColumnKey>(['quiz', 'contest']);
   const filters: ToolbarFilter[] = [
-    {
-      name: 'Contest',
-      values: contestIds,
-      onValuesChange: (values) => {
-        setContestIds(values);
-        setPage(1);
-      },
-      options: (data?.options.contests ?? []).map((contest) => ({
-        value: contest.id,
-        label: contest.name,
-      })),
-    },
-    {
-      name: 'Quiz',
-      values: activityIds.filter((id) => quizChoices.some((quiz) => quiz.id === id)),
-      onValuesChange: chooseQuizzes,
-      options: quizChoices.map((quiz) => ({ value: quiz.id, label: quiz.name })),
-    },
-    {
-      name: 'Quiz status',
-      values: quizStatuses,
-      onValuesChange: (values) => {
-        setQuizStatuses(values);
-        setPage(1);
-      },
-      options: [
-        { value: 'active', label: 'Active' },
-        { value: 'expired', label: 'Expired' },
-        { value: 'inactive', label: 'Inactive' },
-      ],
-    },
     {
       name: 'Attempt status',
       values: attemptStatuses.filter((status) => status !== 'in_progress' || inProgressAllowed),
@@ -288,8 +213,8 @@ export function QuizReportsPage() {
     },
   ];
 
-  const recordColumns: RecordColumn<QuizReportRow>[] = REPORT_COLUMNS.filter((column) =>
-    columns.includes(column.key),
+  const recordColumns: RecordColumn<QuizReportRow>[] = REPORT_COLUMNS.filter(
+    (column) => columns.includes(column.key) && !hiddenOnQuiz.has(column.key),
   ).map((column) => ({
     key: column.key,
     label: column.label,
@@ -323,65 +248,49 @@ export function QuizReportsPage() {
   const start = total === 0 ? 0 : (currentPage - 1) * size + 1;
   const end = Math.min(currentPage * size, total);
   const pageCount = data?.page.pageCount ?? 1;
-  const noRegistrations = Boolean(data && data.options.quizzes.length === 0);
-  const publishQuiz = selectedQuiz;
-  const pendingWithheld = (publishQuiz?.withheldCount ?? 0) > 0;
-  const canPublishNow = Boolean(
-    publishQuiz &&
-    canPublish &&
-    publishQuiz.scoreRelease === 'after_publish' &&
-    (!publishQuiz.resultsPublishedAt || pendingWithheld),
-  );
-  const canUnpublishNow = Boolean(
-    publishQuiz &&
-    canPublish &&
-    publishQuiz.scoreRelease === 'after_publish' &&
-    publishQuiz.resultsPublishedAt,
+  const noRegistrations = Boolean(
+    data &&
+    summary?.registered === 0 &&
+    !search &&
+    attemptStatuses.length === 0 &&
+    autoSubmitted.length === 0,
   );
 
-  function quizNeedsPublish(quiz: QuizReportQuiz) {
-    return (
-      quiz.scoreRelease === 'after_publish' && (!quiz.resultsPublishedAt || quiz.withheldCount > 0)
-    );
+  async function refreshReports() {
+    await Promise.all([refetch(), overview.refetch()]);
   }
 
-  const releasePool =
-    activityIds.length === 0
-      ? quizChoices
-      : quizChoices.filter((quiz) => activityIds.includes(quiz.id));
-  /** Every after_publish quiz in scope — includes fully published ones so Unpublish stays available. */
-  const releaseQuizzes = releasePool.filter((quiz) => quiz.scoreRelease === 'after_publish');
-  const showReleaseCard = releaseQuizzes.length > 0;
+  const { requestDelete, dialog: deleteDialog } = useDeleteAttempts({
+    scopeName: quiz?.name ?? 'this quiz',
+    keepsOtherRounds: false,
+    onDeleted: refreshReports,
+  });
 
-  async function onPublish(quiz: QuizReportQuiz) {
-    if (!canPublish) return;
+  async function onPublish() {
+    if (!canPublish || !quiz) return;
     const releasingNew = Boolean(quiz.resultsPublishedAt) && quiz.withheldCount > 0;
     const ok = await confirm({
       title: `Publish results for ${quiz.name}?`,
       description: releasingNew
         ? `Publish ${quiz.withheldCount} new attempt${quiz.withheldCount === 1 ? '' : 's'} submitted since the last publish. Students with those attempts will see their scores.`
         : 'Every student who has submitted will be able to see their score and result. You can unpublish later to hide them again.',
-      confirmLabel: 'Publish results',
+      confirmLabel: releasingNew ? 'Publish new results' : 'Publish results',
     });
     if (ok !== true) return;
     setPublishing(true);
     try {
       await publishQuizResults(quiz.id);
       toast.success('Results published');
-      await refetch();
-    } catch (err) {
-      toast.error(
-        err instanceof ApiError
-          ? "Couldn't publish results. Try again."
-          : "Couldn't publish results. Try again.",
-      );
+      await refreshReports();
+    } catch {
+      toast.error("Couldn't publish results. Try again.");
     } finally {
       setPublishing(false);
     }
   }
 
-  async function onUnpublish(quiz: QuizReportQuiz) {
-    if (!canPublish) return;
+  async function onUnpublish() {
+    if (!canPublish || !quiz) return;
     const ok = await confirm({
       title: `Unpublish results for ${quiz.name}?`,
       description:
@@ -394,7 +303,7 @@ export function QuizReportsPage() {
     try {
       await unpublishQuizResults(quiz.id);
       toast.success('Results unpublished');
-      await refetch();
+      await refreshReports();
     } catch {
       toast.error("Couldn't unpublish results. Try again.");
     } finally {
@@ -402,58 +311,43 @@ export function QuizReportsPage() {
     }
   }
 
+  async function onDeleteRow(row: QuizReportRow) {
+    if (row.attemptsStarted < 1) return;
+    try {
+      const detail = await getQuizReportDetail(row.registrationId, null);
+      await requestDelete({
+        participantName: row.name,
+        attempts: detail.attempts.map((attempt) => ({
+          id: attempt.id,
+          number: attempt.number,
+          score: attempt.score,
+          attemptStatus: attempt.attemptStatus,
+        })),
+      });
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Couldn't load attempts.");
+    }
+  }
+
+  const openRow = data?.rows.find((row) => row.registrationId === openId) ?? null;
+
   return (
     <div ref={ref} className="flex flex-col gap-4">
       <PageHeaderActions>
         <div className="flex w-full flex-col items-stretch gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
-          {canPublishNow && publishQuiz ? (
-            <Button
-              type="button"
-              disabled={publishing || unpublishing}
-              aria-busy={publishing}
-              onClick={() => void onPublish(publishQuiz)}
-            >
-              Publish results
-            </Button>
-          ) : null}
-          {canUnpublishNow && publishQuiz ? (
-            <Button
-              type="button"
-              variant="outline"
-              disabled={publishing || unpublishing}
-              aria-busy={unpublishing}
-              onClick={() => void onUnpublish(publishQuiz)}
-            >
-              Unpublish results
-            </Button>
-          ) : null}
-          {canImport ? (
+          {canImport && quiz ? (
             <ImportMarksButton
               kind="quiz"
-              options={(data?.options.quizzes ?? []).map((quiz) => ({
-                id: quiz.id,
-                name: quiz.name,
-              }))}
-              selectedId={activityIds.length === 1 ? activityIds[0] : null}
+              options={[{ id: quiz.id, name: quiz.name }]}
+              selectedId={quiz.id}
               importFile={importQuizMarks}
-              onImported={() => void refetch()}
+              onImported={() => void refreshReports()}
             />
           ) : null}
-          {data && activityIds.length !== 1 ? (
-            <DownloadReportHint
-              hintId="quiz-download-hint"
-              message="Choose one quiz in the Quiz filter to download its report."
-            />
-          ) : (
-            <Button
-              type="button"
-              disabled={!data || isError || activityIds.length !== 1}
-              onClick={() => setDownloadOpen(true)}
-            >
-              <DownloadIcon data-icon="inline-start" aria-hidden="true" />
-              Download report
-            </Button>
-          )}
+          <Button type="button" disabled={!data || isError} onClick={() => setDownloadOpen(true)}>
+            <DownloadIcon data-icon="inline-start" aria-hidden="true" />
+            Download report
+          </Button>
         </div>
       </PageHeaderActions>
 
@@ -470,6 +364,29 @@ export function QuizReportsPage() {
         </Card>
       ) : null}
 
+      {quiz ? (
+        <div className="flex flex-col gap-1">
+          <h2 className="text-lg font-semibold">{quiz.name}</h2>
+          {quiz.contestName ? (
+            <p className="text-sm text-muted-foreground">{quiz.contestName}</p>
+          ) : null}
+        </div>
+      ) : null}
+      {quiz ? (
+        <ScoreReleasePanel
+          scoreRelease={quiz.scoreRelease}
+          resultsPublishedAt={quiz.resultsPublishedAt}
+          withheldCount={quiz.withheldCount}
+          canPublish={canPublish}
+          publishing={publishing}
+          unpublishing={unpublishing}
+          settingsHref={canImport ? `/quizzes/${activityId}/edit` : null}
+          formatWhen={formatReportDate}
+          onPublish={() => void onPublish()}
+          onUnpublish={() => void onUnpublish()}
+        />
+      ) : null}
+
       {data ? (
         <>
           <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
@@ -483,71 +400,6 @@ export function QuizReportsPage() {
               </Card>
             ))}
           </section>
-
-          {showReleaseCard ? (
-            <Card>
-              <CardContent className="flex flex-col gap-3">
-                <div className="flex flex-col gap-1">
-                  <p className="text-sm font-medium">Score release</p>
-                  <p className="text-xs text-muted-foreground">
-                    Publish releases held scores. Unpublish hides every published score for that
-                    quiz until you publish again.
-                  </p>
-                </div>
-                <ul className="flex flex-col">
-                  {releaseQuizzes.map((quiz) => {
-                    const needsPublish = quizNeedsPublish(quiz);
-                    const isPublished = Boolean(quiz.resultsPublishedAt);
-                    return (
-                      <li
-                        key={quiz.id}
-                        className="flex flex-col gap-2 border-b border-border py-3 last:border-b-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
-                      >
-                        <div className="flex min-w-0 flex-col gap-0.5">
-                          <span className="text-sm">{quiz.name}</span>
-                          <span className="text-xs text-muted-foreground">
-                            {isPublished && quiz.resultsPublishedAt && quiz.withheldCount > 0
-                              ? `Published ${formatReportDate(quiz.resultsPublishedAt)} · ${quiz.withheldCount} new attempt${quiz.withheldCount === 1 ? '' : 's'} waiting`
-                              : isPublished && quiz.resultsPublishedAt
-                                ? `Published ${formatReportDate(quiz.resultsPublishedAt)} · visible to students`
-                                : 'Not published · scores held'}
-                          </span>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          {canPublish && needsPublish ? (
-                            <Button
-                              type="button"
-                              disabled={publishing || unpublishing}
-                              aria-busy={publishing}
-                              onClick={() => void onPublish(quiz)}
-                            >
-                              Publish results
-                            </Button>
-                          ) : null}
-                          {canPublish && isPublished ? (
-                            <Button
-                              type="button"
-                              variant="outline"
-                              disabled={publishing || unpublishing}
-                              aria-busy={unpublishing}
-                              onClick={() => void onUnpublish(quiz)}
-                            >
-                              Unpublish results
-                            </Button>
-                          ) : null}
-                          {!canPublish ? (
-                            <span className="text-sm text-muted-foreground">
-                              {needsPublish ? 'Waiting to publish' : 'Published'}
-                            </span>
-                          ) : null}
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </CardContent>
-            </Card>
-          ) : null}
 
           <Toolbar
             filters={filters}
@@ -566,19 +418,21 @@ export function QuizReportsPage() {
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="max-h-80 w-64 overflow-y-auto">
-                    {REPORT_COLUMNS.map((column) => (
-                      <DropdownMenuCheckboxItem
-                        key={column.key}
-                        checked={columns.includes(column.key)}
-                        onSelect={(event) => event.preventDefault()}
-                        onCheckedChange={(checked) => {
-                          if (checked !== true && columns.length === 1) return;
-                          toggleColumn(column.key, checked === true);
-                        }}
-                      >
-                        {column.label}
-                      </DropdownMenuCheckboxItem>
-                    ))}
+                    {REPORT_COLUMNS.filter((column) => !hiddenOnQuiz.has(column.key)).map(
+                      (column) => (
+                        <DropdownMenuCheckboxItem
+                          key={column.key}
+                          checked={columns.includes(column.key)}
+                          onSelect={(event) => event.preventDefault()}
+                          onCheckedChange={(checked) => {
+                            if (checked !== true && columns.length === 1) return;
+                            toggleColumn(column.key, checked === true);
+                          }}
+                        >
+                          {column.label}
+                        </DropdownMenuCheckboxItem>
+                      ),
+                    )}
                   </DropdownMenuContent>
                 </DropdownMenu>
                 {narrow ? (
@@ -607,6 +461,18 @@ export function QuizReportsPage() {
                 narrow={narrow}
                 sort={{ key: sortKey, direction: sortDir, onSort: toggleSort }}
                 onRowOpen={(row) => setOpenId(row.registrationId)}
+                actionsLabel="Actions"
+                renderActions={(row) => (
+                  <RowActions
+                    view={{ onClick: () => setOpenId(row.registrationId) }}
+                    remove={
+                      canPublish && row.attemptsStarted > 0
+                        ? { label: 'Delete attempts', onClick: () => void onDeleteRow(row) }
+                        : undefined
+                    }
+                    iconsOnly={narrow}
+                  />
+                )}
                 empty={
                   noRegistrations ? (
                     'No students have registered yet.'
@@ -683,8 +549,27 @@ export function QuizReportsPage() {
         </>
       ) : null}
 
+      {deleteDialog}
       <QuizReportSheet
         registrationId={openId}
+        canDelete={canPublish}
+        onDeleteAttempt={(attempt) => {
+          if (!openRow) return;
+          void requestDelete({
+            participantName: openRow.name,
+            attempts: [attempt],
+            preset: 'one',
+            attemptId: attempt.id,
+          });
+        }}
+        onDeleteAll={(attempts) => {
+          if (!openRow) return;
+          void requestDelete({
+            participantName: openRow.name,
+            attempts,
+            preset: 'round',
+          });
+        }}
         onOpenChange={(open) => {
           if (open) return;
           const id = openId;

@@ -12,7 +12,7 @@ Host **API**, **Admin**, and **Participant** on one Ubuntu LTS VPS. No GitHub Ac
 
 Repo clone path: `/root/apps/BrainPulses_v2.0`.
 
-Deploy the [`participant/`](../../participant/) package (not legacy [`client/`](../../client/)).
+The participant surface is the [`participant/`](../../participant/) package (the legacy `client/` app has been removed).
 
 Short checklist: [`DEPLOY.md`](../../DEPLOY.md) at the repo root.
 
@@ -178,7 +178,7 @@ After changing SPA env files, run `update-deploy.sh` so the static builds pick t
 - **Backups:** schedule `pg_dump` (or volume snapshots) for Postgres; Redis AOF is enabled; back up `api/uploads`.
 - **Tools profile:** `docker compose --profile tools up -d` starts RedisInsight (`127.0.0.1:5540`) and CloudBeaver (`127.0.0.1:8977`). Use SSH tunnels only.
 - **PM2:** always pass `--env production` on start/reload so `NODE_ENV` is set and `.env.prod` is loaded.
-- **Root scripts:** `npm run cleaninstall:deploy` installs api + admin + participant for this topology.
+- **Root scripts:** `npm run cleaninstall` installs api + admin + participant; `npm run build:deploy` builds all three, then runs `prisma migrate deploy` and `prisma generate`.
 
 ---
 
@@ -186,5 +186,4 @@ After changing SPA env files, run `update-deploy.sh` so the static builds pick t
 
 - GitHub Actions / CI deploy
 - Automatic first-admin bootstrap
-- Replacing or removing legacy `client/`
 - Cloud IdP / MFA

@@ -77,6 +77,58 @@ const EMPTY: AssessmentReportPage = {
   options: { assessments: [], rounds: [] },
 };
 
+export type AssessmentOverviewRound = {
+  id: string;
+  name: string;
+  sortOrder: number;
+  scoreRelease: 'after_submit' | 'after_publish';
+  resultsPublishedAt: string | null;
+  withheldCount: number;
+  registered: number;
+  completed: number;
+  notStarted: number;
+  averageScore: number | null;
+  passRate: number | null;
+};
+
+export type AssessmentOverviewActivity = {
+  id: string;
+  name: string;
+  activityStatus: AssessmentActivityStatus | 'other';
+  displayStatus: string;
+  roundCount: number;
+  registered: number;
+  completed: number;
+  notStarted: number;
+  averageScore: number | null;
+  passRate: number | null;
+  rounds: AssessmentOverviewRound[];
+  release: { label: string; tone: 'ok' | 'wn' | 'gy'; targetId: string | null };
+};
+
+export type AssessmentOverviewPage = {
+  activities: AssessmentOverviewActivity[];
+  summary: { total: number; active: number; waitingToPublish: number };
+  page: { page: number; pageSize: number; total: number; pageCount: number };
+};
+
+export async function getAssessmentReportOverview(
+  query: string,
+  signal?: AbortSignal,
+): Promise<AssessmentOverviewPage> {
+  if (import.meta.env.DEV && import.meta.env.VITE_USE_FIXTURES === 'true') {
+    return {
+      activities: [],
+      summary: { total: 0, active: 0, waitingToPublish: 0 },
+      page: { page: 1, pageSize: 10, total: 0, pageCount: 1 },
+    };
+  }
+  return apiGetData<AssessmentOverviewPage>(
+    `/api/assessment-reports/overview${query ? `?${query}` : ''}`,
+    { signal },
+  );
+}
+
 export async function getAssessmentReport(
   query: string,
   signal?: AbortSignal,

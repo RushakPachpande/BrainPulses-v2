@@ -127,6 +127,45 @@ const EMPTY_REPORT: QuizReportPage = {
   options: { contests: [], quizzes: [] },
 };
 
+export type QuizOverviewActivity = {
+  id: string;
+  name: string;
+  contestName: string | null;
+  activityStatus: 'active' | 'expired' | 'inactive' | 'other';
+  displayStatus: string;
+  scoreRelease: 'after_submit' | 'after_publish';
+  resultsPublishedAt: string | null;
+  withheldCount: number;
+  registered: number;
+  completed: number;
+  notStarted: number;
+  averageScore: number | null;
+  passRate: number | null;
+  release: { label: string; tone: 'ok' | 'wn' | 'gy'; targetId: string | null };
+};
+
+export type QuizOverviewPage = {
+  activities: QuizOverviewActivity[];
+  summary: { total: number; active: number; waitingToPublish: number };
+  page: { page: number; pageSize: number; total: number; pageCount: number };
+};
+
+export async function getQuizReportOverview(
+  query: string,
+  signal?: AbortSignal,
+): Promise<QuizOverviewPage> {
+  if (import.meta.env.DEV && import.meta.env.VITE_USE_FIXTURES === 'true') {
+    return {
+      activities: [],
+      summary: { total: 0, active: 0, waitingToPublish: 0 },
+      page: { page: 1, pageSize: 10, total: 0, pageCount: 1 },
+    };
+  }
+  return apiGetData<QuizOverviewPage>(`/api/quiz-reports/overview${query ? `?${query}` : ''}`, {
+    signal,
+  });
+}
+
 export async function getQuizReport(query: string, signal?: AbortSignal): Promise<QuizReportPage> {
   if (import.meta.env.DEV && import.meta.env.VITE_USE_FIXTURES === 'true') return EMPTY_REPORT;
   return apiGetData<QuizReportPage>(`/api/quiz-reports${query ? `?${query}` : ''}`, { signal });

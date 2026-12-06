@@ -15,10 +15,14 @@ export const adminQueryKeys = {
   registrations: (orgId: string, kind: string) => ['admin', 'registrations', orgId, kind] as const,
   results: (orgId: string, kind: string) => ['admin', 'results', orgId, kind] as const,
   quizReports: (orgId: string, query: string) => ['admin', 'quiz-reports', orgId, query] as const,
+  quizReportOverview: (orgId: string, query: string) =>
+    ['admin', 'quiz-reports', 'overview', orgId, query] as const,
   quizReportDetail: (orgId: string, registrationId: string, attemptId: string) =>
     ['admin', 'quiz-report-detail', orgId, registrationId, attemptId] as const,
   assessmentReports: (orgId: string, query: string) =>
     ['admin', 'assessment-reports', orgId, query] as const,
+  assessmentReportOverview: (orgId: string, query: string) =>
+    ['admin', 'assessment-reports', 'overview', orgId, query] as const,
   assessmentReportDetail: (
     orgId: string,
     registrationId: string,

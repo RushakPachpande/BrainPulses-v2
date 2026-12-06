@@ -7,19 +7,19 @@ Use the provided calendar + vertically scrollable **Hour**, **Minute**, and **AM
 | App | React component | Stylesheet | Tokens |
 | --- | --- | --- | --- |
 | Admin | `admin/src/components/date-time-picker.tsx` | `admin/src/components/date-time-picker.css` | `admin/src/styles/tokens.css` |
-| Client | `client/src/components/date-time-picker.tsx` | `client/src/components/date-time-picker.css` | `client/src/styles/tokens.css` |
+| Participant | `participant/src/components/date-time-picker.tsx` | `participant/src/components/date-time-picker.css` | `participant/src/styles/tokens.css` |
 
 Both apps expose the same component API, but **neither app depends on the other**. Each DateTimePicker can be changed independently. The old `design:picker:sync` script was removed together with the repository-root `design-system/` directory. To intentionally keep behavior aligned, apply equivalent updates to each app's local component.
 
-**Interactive specimen:** Admin → Settings → Design System → Date & time picker. The app-local dependency-free previews live in `admin/docs/design-system/preview.html` and `client/docs/design-system/preview.html`.
+**Interactive specimen:** Admin → Settings → Design System → Date & time picker. The app-local dependency-free previews live in `admin/docs/design-system/preview.html` and `participant/docs/design-system/preview.html`.
 
 **Popup flicker fix:** The event/positioning effect uses `useLayoutEffect` so the portal coordinates are set before first paint, and panel focus uses `{ preventScroll: true }`.
 
 ## Why this is not your React Hook Form `Form` wrapper
 
-The provided snippet uses `react-hook-form`, `zod`, Shadcn `Calendar`, `Popover` and `ScrollArea`, but **the client app doesn't have those dependencies**. The shared component reproduces the requested visual layout and behavior using dependencies already installed in both apps (`react`, `react-dom`, `lucide-react`). You can wrap it inside React Hook Form, use it in controlled React forms, or use it without a form. No new npm package or API code is required.
+The provided snippet uses `react-hook-form`, `zod`, Shadcn `Calendar`, `Popover` and `ScrollArea`, but **the participant app doesn't have those dependencies**. The shared component reproduces the requested visual layout and behavior using dependencies already installed in both apps (`react`, `react-dom`, `lucide-react`). You can wrap it inside React Hook Form, use it in controlled React forms, or use it without a form. No new npm package or API code is required.
 
-## Basic usage (Admin or Client)
+## Basic usage (Admin or Participant)
 
 ```tsx
 import { useState } from 'react';
@@ -88,16 +88,16 @@ Schema validation should remain the form's responsibility. A required date needs
 
 ## Existing integration
 
-`admin/src/pages/activity-wizard.tsx` already imports `DateTimePicker` and supplies `id`, `value`, `onChange`, and `disabled`; **no changes to that page are necessary**. In the Client app, import the picker when adding a scheduling form; currently the Client has no date-time picker caller.
+`admin/src/pages/activity-wizard.tsx` already imports `DateTimePicker` and supplies `id`, `value`, `onChange`, and `disabled`; **no changes to that page are necessary**. In the Participant app, import the picker (and its `tokens.css`) when adding a scheduling form; currently the Participant app has no date-time picker caller and does not import `tokens.css`.
 
 ## Run checks after installing dependencies
 
 ```bash
 npm run cleaninstall
 npm run typecheck:admin
-npm run typecheck:client
+npm run typecheck:participant
 npm run build:admin
-npm run build:client
+npm run build:participant
 ```
 
 Review the popup in light and dark themes, inside a scrolled form, at 390px phone width, and with both 12 AM and 12 PM.

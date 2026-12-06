@@ -10,6 +10,7 @@ import { validate } from '../../middleware/validate.js';
 import * as controller from './controller.js';
 import {
   assessmentExportQuerySchema,
+  assessmentOverviewQuerySchema,
   assessmentReportQuerySchema,
   detailQuerySchema,
   registrationParamSchema,
@@ -20,6 +21,12 @@ export const assessmentReportsRouter = Router();
 
 assessmentReportsRouter.use(requireAuth, requireUser, withTenantContext);
 
+assessmentReportsRouter.get(
+  '/overview',
+  requireOrgAccess('view'),
+  validate({ query: assessmentOverviewQuerySchema }),
+  controller.overview,
+);
 assessmentReportsRouter.get(
   '/',
   requireOrgAccess('view'),

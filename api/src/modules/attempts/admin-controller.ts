@@ -67,6 +67,7 @@ export async function remove(req: Request, res: Response, next: NextFunction) {
       actor.organizationId,
       actor,
       req.params.id as string,
+      req.body.scope === 'one' ? 'one' : 'round',
     );
     res.json({ data });
   } catch (err) {

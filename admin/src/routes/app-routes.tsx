@@ -42,11 +42,14 @@ const RegistrationsPage = lazy(() =>
 const RegistrationDetailPage = lazy(() =>
   import('@/pages/registration-detail').then((m) => ({ default: m.RegistrationDetailPage })),
 );
-const QuizReportsPage = lazy(() =>
-  import('@/pages/quiz-reports').then((m) => ({ default: m.QuizReportsPage })),
+const QuizResultsPage = lazy(() =>
+  import('@/pages/quiz-reports').then((m) => ({ default: m.QuizResultsPage })),
 );
-const AssessmentReportsPage = lazy(() =>
-  import('@/pages/assessment-reports').then((m) => ({ default: m.AssessmentReportsPage })),
+const AssessmentRoundResultsPage = lazy(() =>
+  import('@/pages/assessment-reports').then((m) => ({ default: m.AssessmentRoundResultsPage })),
+);
+const ReportIndexPage = lazy(() =>
+  import('@/pages/report-index').then((m) => ({ default: m.ReportIndexPage })),
 );
 const ResultDetailPage = lazy(() =>
   import('@/pages/result-detail').then((m) => ({ default: m.ResultDetailPage })),
@@ -153,7 +156,11 @@ export function AppRoutes() {
             path="assessments/registrations/:registrationId"
             element={<RegistrationDetailPage kind="assessment" mode="view" />}
           />
-          <Route path="assessments/reports" element={<AssessmentReportsPage />} />
+          <Route path="assessments/reports" element={<ReportIndexPage kind="assessment" />} />
+          <Route
+            path="assessments/:activityId/rounds/:roundId/results"
+            element={<AssessmentRoundResultsPage />}
+          />
           <Route
             path="assessments/reports/:resultId"
             element={<ResultDetailPage kind="assessment" />}
@@ -183,7 +190,8 @@ export function AppRoutes() {
             path="quizzes/registrations/:registrationId"
             element={<RegistrationDetailPage kind="quiz" mode="view" />}
           />
-          <Route path="quizzes/reports" element={<QuizReportsPage />} />
+          <Route path="quizzes/reports" element={<ReportIndexPage kind="quiz" />} />
+          <Route path="quizzes/:activityId/results" element={<QuizResultsPage />} />
           <Route path="quizzes/reports/:resultId" element={<ResultDetailPage kind="quiz" />} />
           <Route
             path="quizzes/:activityId"

@@ -100,7 +100,7 @@ export function RowActions({
   iconsOnly?: boolean;
 }) {
   const removeLabel = remove?.label ?? 'Delete';
-  const removeIsAttempt = removeLabel === 'Delete attempt';
+  const removeIsAttempt = removeLabel.startsWith('Delete attempt');
 
   return (
     <div

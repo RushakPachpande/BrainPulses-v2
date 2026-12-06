@@ -48,6 +48,18 @@ export const assessmentExportQuerySchema = assessmentReportQuerySchema
     columns: z.string().trim().min(1).max(500),
   });
 
+export const assessmentOverviewQuerySchema = z.object({
+  q: z.string().trim().max(200).optional().default(''),
+  activityStatus: enumListSchema(['active', 'expired', 'inactive'] as const),
+  activityId: z.string().uuid().optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce
+    .number()
+    .int()
+    .refine((value) => value === 10 || value === 20 || value === 50)
+    .default(10),
+});
+
 export const registrationParamSchema = z.object({
   registrationId: z.string().uuid(),
 });

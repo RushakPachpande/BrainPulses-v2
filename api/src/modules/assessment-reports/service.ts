@@ -4,6 +4,11 @@ import { badRequest, notFound } from '../../lib/errors.js';
 import { prisma } from '../../lib/prisma.js';
 import { loadAttemptQuestions, loadParticipantProfiles } from '../../lib/report-export-data.js';
 import type { AssessmentExportContext, AssessmentRoundExport } from './export.js';
+import {
+  buildAssessmentOverview,
+  type AttemptCountRow,
+  type OverviewQuery,
+} from '../../lib/report-overview.js';
 import { meetsPassRule, parseRoundRow } from '../../lib/round-unlock.js';
 import { assertActivityAccess } from '../activities/service.js';
 import { settleOpenAssessmentAttempts } from '../attempts/service.js';
@@ -287,6 +292,7 @@ export async function loadAssessmentReport(organizationId: string, actor: Assess
 
   return {
     rows,
+    withheldByRound: Object.fromEntries(withheldByRound),
     options: {
       assessments: assessments.sort((a, b) =>
         a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }),
@@ -360,6 +366,76 @@ async function loadBreakdowns(
     result.set(attemptId, { correct, wrong, skipped, negative: negativeMarks });
   }
   return result;
+}
+
+export async function listAssessmentReportOverview(
+  organizationId: string,
+  actor: AssessmentReportActor,
+  query: OverviewQuery,
+) {
+  const [loaded, activities] = await Promise.all([
+    loadAssessmentReport(organizationId, actor),
+    prisma.activity.findMany({
+      where: { organizationId, kind: 'assessment' },
+      select: {
+        id: true,
+        name: true,
+        status: true,
+        startsAt: true,
+        endsAt: true,
+        rounds: {
+          select: {
+            id: true,
+            name: true,
+            sortOrder: true,
+            settings: true,
+            resultsPublishedAt: true,
+          },
+          orderBy: { sortOrder: 'asc' },
+        },
+      },
+      orderBy: { name: 'asc' },
+    }),
+  ]);
+  const rows: AttemptCountRow[] = loaded.rows.map((row) => ({
+    activityId: row.activityId,
+    roundId: row.roundId,
+    attemptStatus: row.attemptStatus,
+    percent: row.percent,
+    result: row.result,
+  }));
+  const overview = buildAssessmentOverview(
+    activities.map((activity) => {
+      const displayStatus = assessmentDisplayStatus(
+        activity.status,
+        activity.startsAt,
+        activity.endsAt,
+      );
+      return {
+        id: activity.id,
+        name: activity.name,
+        activityStatus: reportQuizStatus(displayStatus),
+        displayStatus,
+        rounds: activity.rounds.map((round) => {
+          const settings = parseRoundRow(round);
+          return {
+            id: round.id,
+            name: round.name,
+            sortOrder: round.sortOrder,
+            scoreRelease: settings.scoreRelease,
+            resultsPublishedAt: round.resultsPublishedAt?.toISOString() ?? null,
+            withheldCount: loaded.withheldByRound[round.id] ?? 0,
+          };
+        }),
+      };
+    }),
+    rows,
+    query,
+  );
+  if (query.activityId && overview.activities.length === 0) {
+    throw notFound('Assessment not found.');
+  }
+  return overview;
 }
 
 export async function listAssessmentReports(

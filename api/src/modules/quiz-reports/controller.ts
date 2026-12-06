@@ -15,6 +15,30 @@ function actorOf(req: Request) {
   };
 }
 
+export async function overview(req: Request, res: Response, next: NextFunction) {
+  try {
+    const actor = userActor(req);
+    const query = req.query as unknown as {
+      q: string;
+      quizStatus: Array<'active' | 'expired' | 'inactive'>;
+      activityId?: string;
+      page: number;
+      pageSize: number;
+    };
+    res.json({
+      data: await service.listQuizReportOverview(actor.organizationId, actorOf(req), {
+        q: query.q,
+        activityStatus: query.quizStatus,
+        activityId: query.activityId,
+        page: query.page,
+        pageSize: query.pageSize,
+      }),
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
 export async function list(req: Request, res: Response, next: NextFunction) {
   try {
     const actor = userActor(req);

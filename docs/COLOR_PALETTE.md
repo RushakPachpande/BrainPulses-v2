@@ -1,6 +1,6 @@
 # BrainPulses — Brand and UI Color Palette
 
-> **Authoritative app-local sources:** [`admin/src/styles/tokens.css`](../admin/src/styles/tokens.css) and [`client/src/styles/tokens.css`](../client/src/styles/tokens.css) are loaded after their respective stylesheets. Each app generates its own `docs/design-system/tokens.json`. The historical values below describe the earlier Admin tokens; for the current Light/Dark palette consult the app-local CSS and design-system README.
+> **Authoritative app-local sources:** [`admin/src/styles/tokens.css`](../admin/src/styles/tokens.css) is loaded after the admin stylesheet. [`participant/src/styles/tokens.css`](../participant/src/styles/tokens.css) mirrors it but is not imported by the participant app today; participant styling lives in `participant/src/styles/*.css`. Each app generates its own `docs/design-system/tokens.json`. The historical values below describe the earlier Admin tokens; for the current Light/Dark palette consult the app-local CSS and design-system README.
 
 **Purpose:** Color reference for the BrainPulses admin app. These are the tokens that win in `admin/src/index.css` (the last `:root` and `.dark` blocks). Earlier blocks in that file are obsolete.
 

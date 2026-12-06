@@ -27,9 +27,42 @@ export async function wipeParticipantActivityAttempts(
     roundId: string | null;
     activityKind: ActivityKind;
     resultId?: string | null;
+    /** `one` removes only this attempt. `round` clears every attempt on the quiz or round. */
+    scope?: 'one' | 'round';
   },
 ): Promise<number> {
   const isQuiz = input.activityKind === 'quiz';
+  const scope = input.scope ?? 'round';
+  if (scope === 'one') {
+    const target = await tx.attempt.findFirst({
+      where: { organizationId: input.organizationId, id: input.attemptId },
+      select: { id: true, isAuthoritative: true },
+    });
+    if (!target) return 0;
+    await tx.attempt.delete({ where: { id: target.id } });
+    if (target.isAuthoritative) {
+      const next = await tx.attempt.findFirst({
+        where: {
+          organizationId: input.organizationId,
+          activityId: input.activityId,
+          participantId: input.participantId,
+          ...(isQuiz || !input.roundId ? {} : { roundId: input.roundId }),
+          status: { in: ['submitted', 'auto_submitted'] },
+          disqualified: false,
+        },
+        orderBy: [{ submittedAt: 'desc' }, { createdAt: 'desc' }],
+        select: { id: true },
+      });
+      if (next) {
+        await tx.attempt.update({
+          where: { id: next.id },
+          data: { isAuthoritative: true },
+        });
+      }
+    }
+    return 1;
+  }
+
   const removed = await tx.attempt.deleteMany({
     where: {
       organizationId: input.organizationId,
