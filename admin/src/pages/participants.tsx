@@ -346,43 +346,42 @@ export function ParticipantsPage() {
                 onSort: (key) => toggleSort(key as FormSortKey),
               }}
               renderActions={(form) => (
-                <div className="flex w-full min-w-0 flex-wrap items-center gap-2">
-                  {form.link ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => {
-                        void navigator.clipboard.writeText(form.link);
-                        toast.success('Link copied');
-                      }}
-                    >
-                      <CopyIcon data-icon="inline-start" aria-hidden="true" />
-                      Copy link
-                    </Button>
-                  ) : null}
-                  <RowActions
-                    bare
-                    view={{ to: `/participants/forms/${form.id}` }}
-                    edit={canMutate ? { to: `/participants/forms/${form.id}/edit` } : undefined}
-                    remove={
-                      isSuperAdmin
-                        ? { label: 'Delete', onClick: () => void onDeleteForm(form) }
-                        : undefined
-                    }
-                  />
-                  {canMutate &&
-                  form.quizCount + form.assessmentCount === 0 &&
-                  form.status === 'saved' ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => navigate(`/participants/forms/${form.id}/edit?step=2`)}
-                    >
-                      <PlusIcon data-icon="inline-start" aria-hidden="true" />
-                      Assign activity
-                    </Button>
-                  ) : null}
-                </div>
+                <RowActions
+                  presentation={narrow ? 'buttons' : 'menu'}
+                  extra={[
+                    ...(form.link
+                      ? [
+                          {
+                            label: 'Copy link',
+                            icon: CopyIcon,
+                            place: 'before' as const,
+                            onClick: () => {
+                              void navigator.clipboard.writeText(form.link);
+                              toast.success('Link copied');
+                            },
+                          },
+                        ]
+                      : []),
+                    ...(canMutate &&
+                    form.quizCount + form.assessmentCount === 0 &&
+                    form.status === 'saved'
+                      ? [
+                          {
+                            label: 'Assign activity',
+                            icon: PlusIcon,
+                            onClick: () => navigate(`/participants/forms/${form.id}/edit?step=2`),
+                          },
+                        ]
+                      : []),
+                  ]}
+                  view={{ to: `/participants/forms/${form.id}` }}
+                  edit={canMutate ? { to: `/participants/forms/${form.id}/edit` } : undefined}
+                  remove={
+                    isSuperAdmin
+                      ? { label: 'Delete', onClick: () => void onDeleteForm(form) }
+                      : undefined
+                  }
+                />
               )}
               onRowOpen={(form) => navigate(`/participants/forms/${form.id}`)}
             />

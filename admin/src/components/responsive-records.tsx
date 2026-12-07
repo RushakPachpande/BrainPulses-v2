@@ -435,7 +435,7 @@ export function ResponsiveRecords<Row>({
                     </TableCell>
                   ))}
                   {renderActions ? (
-                    <TableCell className="min-w-0">{renderActions(row)}</TableCell>
+                    <TableCell className="whitespace-nowrap">{renderActions(row)}</TableCell>
                   ) : null}
                 </TableRow>
               );

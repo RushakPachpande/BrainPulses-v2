@@ -528,6 +528,7 @@ export function ContestFormViewPage() {
                   }}
                   renderActions={(person) => (
                     <RowActions
+                      presentation={narrow ? 'buttons' : 'menu'}
                       view={{
                         onClick: () => {
                           setRegistrantMode('view');

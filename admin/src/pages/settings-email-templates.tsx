@@ -200,6 +200,7 @@ export function EmailTemplatesPage() {
               canManage
                 ? (row) => (
                     <RowActions
+                      presentation={narrow ? 'buttons' : 'menu'}
                       edit={{ onClick: () => setEditor(row) }}
                       remove={{ onClick: () => void onDelete(row) }}
                     />

@@ -464,6 +464,7 @@ export function QuizResultsPage() {
                 actionsLabel="Actions"
                 renderActions={(row) => (
                   <RowActions
+                    presentation={narrow ? 'buttons' : 'menu'}
                     view={{ onClick: () => setOpenId(row.registrationId) }}
                     remove={
                       canPublish && row.attemptsStarted > 0

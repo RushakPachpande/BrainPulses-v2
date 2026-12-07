@@ -472,6 +472,7 @@ export function ActivityListPage({ kind }: { kind: ActivityKind }) {
             }}
             renderActions={(item) => (
               <RowActions
+                presentation={narrow ? 'buttons' : 'menu'}
                 view={{ to: `${listPath}/${item.id}` }}
                 edit={canEdit ? { to: `${listPath}/${item.id}/edit` } : undefined}
                 report={{ to: `${listPath}/reports?activityId=${item.id}` }}

@@ -562,6 +562,7 @@ export function AssessmentRoundResultsPage() {
                 actionsLabel="Actions"
                 renderActions={(row) => (
                   <RowActions
+                    presentation={narrow ? 'buttons' : 'menu'}
                     view={{ onClick: () => setOpenRow(row) }}
                     remove={
                       canPublish && row.attemptsStarted > 0

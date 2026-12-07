@@ -28,7 +28,7 @@
     "check:fix": "npm run typecheck && npm run lint:fix && npm run format",
     "test": "node ../scripts/run-tests.mjs --runner vitest",
     "test:watch": "vitest",
-    "tailwindcss:upgrade": "npx --yes @tailwindcss/upgrade",
+    "tailwindcss:upgrade": "npx --yes @tailwindcss/upgrade --force",
     "design:tokens": "node scripts/export-design-tokens.mjs"
   },
   "dependencies": {

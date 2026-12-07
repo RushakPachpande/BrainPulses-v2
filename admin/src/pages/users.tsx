@@ -410,6 +410,7 @@ export function UsersPage() {
                       const canReset = Boolean(id) && Boolean(user.userId);
                       return (
                         <RowActions
+                          presentation={narrow ? 'buttons' : 'menu'}
                           view={
                             id
                               ? {

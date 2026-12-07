@@ -470,6 +470,7 @@ export function QuestionBanksPage({ kind }: { kind: ActivityKind }) {
             }}
             renderActions={(row) => (
               <RowActions
+                presentation={narrow ? 'buttons' : 'menu'}
                 view={{
                   to: isQuiz ? `/quizzes/banks/${row.id}` : `/assessments/banks/${row.id}`,
                 }}
