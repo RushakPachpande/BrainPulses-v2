@@ -645,35 +645,37 @@ h1.page-title {
   background: var(--card);
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--ring) 80%, transparent);
 }
-[data-slot='record-actions'] > div {
+[data-slot='record-actions'] {
   display: grid;
-  width: 100%;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.5rem;
 }
-@media (min-width: 480px) {
-  [data-slot='record-actions'] > div:not([data-icons-only]) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+/* The action group is one DOM wrapper. contents lets each button join this grid. */
+[data-slot='record-actions'] > div:not([data-icons-only]) {
+  display: contents;
+}
+[data-slot='record-actions'] > :last-child:nth-child(odd),
+[data-slot='record-actions'] > div:not([data-icons-only]) > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+[data-slot='record-actions'] [data-slot='button'] {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--control-h);
+  justify-content: center;
 }
 [data-slot='record-actions'] > div[data-icons-only] {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
-}
-[data-slot='record-actions'] > div:not([data-icons-only]) [data-slot='button'] {
-  width: 100%;
-  min-width: 0;
-  justify-content: center;
+  grid-column: 1 / -1;
 }
 [data-slot='record-actions'] > div[data-icons-only] [data-slot='button'] {
   width: var(--control-h);
   min-width: var(--control-h);
   height: var(--control-h);
-  min-height: var(--control-h);
   flex: 0 0 auto;
-  justify-content: center;
 }
 [data-slot='table-caption'] {
   color: var(--muted-foreground);

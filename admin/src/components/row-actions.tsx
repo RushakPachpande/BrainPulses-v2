@@ -87,6 +87,7 @@ export function RowActions({
   removeRegistration,
   remove,
   iconsOnly = false,
+  bare = false,
 }: {
   view?: RowActionTarget;
   edit?: RowActionTarget;
@@ -98,20 +99,16 @@ export function RowActions({
   remove?: { label?: string; onClick: () => void };
   /** Narrow panels: icon + tooltip. Wide tables keep the text label. */
   iconsOnly?: boolean;
+  /**
+   * Skip the layout wrapper so a parent can place these buttons beside others.
+   * Record cards count every sibling when the last action spans the row.
+   */
+  bare?: boolean;
 }) {
   const removeLabel = remove?.label ?? 'Delete';
   const removeIsAttempt = removeLabel.startsWith('Delete attempt');
-
-  return (
-    <div
-      data-icons-only={iconsOnly ? '' : undefined}
-      className={cn(
-        'flex items-center gap-2',
-        iconsOnly
-          ? 'w-full min-w-0 flex-wrap'
-          : 'w-full min-w-0 flex-col sm:w-auto sm:flex-row sm:flex-wrap',
-      )}
-    >
+  const actions = (
+    <>
       {view ? (
         <ActionButton label="View" icon={EyeIcon} target={view} iconsOnly={iconsOnly} />
       ) : null}
@@ -169,6 +166,20 @@ export function RowActions({
           iconsOnly={iconsOnly}
         />
       ) : null}
+    </>
+  );
+  if (bare) return actions;
+  return (
+    <div
+      data-icons-only={iconsOnly ? '' : undefined}
+      className={cn(
+        'flex items-center gap-2',
+        iconsOnly
+          ? 'w-full min-w-0 flex-wrap'
+          : 'w-full min-w-0 flex-col sm:w-auto sm:flex-row sm:flex-wrap',
+      )}
+    >
+      {actions}
     </div>
   );
 }

@@ -480,7 +480,6 @@ export function ActivityListPage({ kind }: { kind: ActivityKind }) {
                     ? { label: 'Delete', onClick: () => void onDeleteActivity(item) }
                     : undefined
                 }
-                iconsOnly={narrow}
               />
             )}
             onRowOpen={(item) => navigate(`${listPath}/${item.id}`)}

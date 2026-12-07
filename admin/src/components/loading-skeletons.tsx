@@ -168,7 +168,7 @@ export function ListPageSkeleton({
         <div className="media-catalog-grid-skeleton">
           {Array.from({ length: Math.min(rows, 4) }, (_, i) => (
             <div key={i} className="media-catalog-skeleton-card">
-              <Skeleton className="aspect-[2.15/1] min-h-[170px] w-full rounded-none" />
+              <Skeleton className="aspect-[2.15/1] min-h-42.5 w-full rounded-none" />
               <div className="flex flex-col gap-3 px-6 py-5">
                 <Skeleton className="h-3 w-28" />
                 <Skeleton className="h-6 w-3/5" />
@@ -189,21 +189,35 @@ export function ListPageSkeleton({
         <Card>
           <CardContent className="overflow-x-auto p-0">
             {narrow ? (
-              Array.from({ length: rows }, (_, row) => (
-                <div
-                  key={row}
-                  className="flex flex-col gap-3 border-b border-border px-4 py-4 last:border-0"
-                >
-                  <div className="flex items-center gap-3">
-                    <Skeleton className="size-4 shrink-0" />
-                    <Skeleton className="h-4 w-2/5" />
-                    <Skeleton className="ml-auto h-5 w-16 rounded-full" />
+              <div className="flex flex-col gap-3 p-3">
+                {Array.from({ length: rows }, (_, row) => (
+                  <div
+                    key={row}
+                    className="flex flex-col gap-3 rounded-xl border border-border p-4"
+                  >
+                    <div className="flex items-start gap-3">
+                      <Skeleton className="size-4 shrink-0" />
+                      <div className="flex min-w-0 flex-1 flex-col gap-2">
+                        <Skeleton className="h-4 w-2/5" />
+                        <Skeleton className="h-3 w-1/2" />
+                      </div>
+                      <Skeleton className="h-5 w-16 shrink-0 rounded-full" />
+                    </div>
+                    <div className="flex flex-col gap-2.5 border-t border-border pt-3">
+                      {Array.from({ length: 3 }, (_, line) => (
+                        <div key={line} className="flex items-center justify-between gap-3">
+                          <Skeleton className="h-3 w-24" />
+                          <Skeleton className="h-3 w-16" />
+                        </div>
+                      ))}
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 border-t border-border pt-3">
+                      <Skeleton className="h-(--control-h) rounded-lg" />
+                      <Skeleton className="h-(--control-h) rounded-lg" />
+                    </div>
                   </div>
-                  <Skeleton className="h-3 w-1/3" />
-                  <Skeleton className="h-3 w-4/5" />
-                  <Skeleton className="h-(--control-h) w-24 rounded-lg" />
-                </div>
-              ))
+                ))}
+              </div>
             ) : (
               <>
                 <div className="flex gap-3 border-b border-border px-4 py-3">

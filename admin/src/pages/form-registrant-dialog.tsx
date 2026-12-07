@@ -202,7 +202,7 @@ export function FormRegistrantDialog({
               className="grid gap-1 px-3 py-3 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)] sm:gap-4"
             >
               <dt className="text-sm font-medium text-muted-foreground">{field.label}</dt>
-              <dd className="text-sm break-words">
+              <dd className="text-sm wrap-break-word">
                 {answerText(field, answers[field.id]) || (
                   <span className="text-muted-foreground">—</span>
                 )}

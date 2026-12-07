@@ -553,7 +553,6 @@ export function ContestFormViewPage() {
                             }
                           : undefined
                       }
-                      iconsOnly={narrow}
                     />
                   )}
                 />

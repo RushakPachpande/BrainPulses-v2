@@ -568,7 +568,6 @@ export function AssessmentRoundResultsPage() {
                         ? { label: 'Delete attempts', onClick: () => void onDeleteRow(row) }
                         : undefined
                     }
-                    iconsOnly={narrow}
                   />
                 )}
                 empty={
