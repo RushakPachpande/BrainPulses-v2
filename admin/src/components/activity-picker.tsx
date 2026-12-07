@@ -53,7 +53,7 @@ export function ActivityPicker({
                 className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted py-0.5 pr-1 pl-1.5 text-sm"
               >
                 <KindTag kind={activity?.kind} />
-                <span className="min-w-0 break-words">{activity?.name ?? 'Removed activity'}</span>
+                <span className="min-w-0 wrap-break-word">{activity?.name ?? 'Removed activity'}</span>
                 <button
                   type="button"
                   className="inline-flex size-6 items-center justify-center rounded-full hover:bg-background"
@@ -128,7 +128,7 @@ export function ActivityPicker({
                       }
                     />
                     <KindTag kind={activity.kind} />
-                    <span className="min-w-0 flex-1 break-words">
+                    <span className="min-w-0 flex-1 wrap-break-word">
                       {activity.name}
                       {!ended && endsBeforeClose(activity, closesAt) ? (
                         <TriangleAlertIcon

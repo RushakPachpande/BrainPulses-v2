@@ -68,10 +68,13 @@ function fieldsWith<Row>(columns: RecordColumn<Row>[], placement: RecordPlacemen
   return columns.filter((column) => column.placement === placement);
 }
 
-function fieldSpan(placement: RecordPlacement): 'wide' | 'half' | null {
-  if (placement === 'wide' || placement === 'primary') return 'wide';
-  if (placement === 'half' || placement === 'details') return 'half';
-  return null;
+function isCardField(placement: RecordPlacement) {
+  return (
+    placement === 'wide' ||
+    placement === 'primary' ||
+    placement === 'half' ||
+    placement === 'details'
+  );
 }
 
 function rowKeyDown<Row>(event: KeyboardEvent, row: Row, onRowOpen?: (row: Row) => void) {
@@ -95,20 +98,22 @@ function cardValue<Row>(column: RecordColumn<Row>, row: Row) {
 }
 
 function CardFields<Row>({ columns, row }: { columns: RecordColumn<Row>[]; row: Row }) {
-  const fields = columns.filter((column) => fieldSpan(column.placement));
+  const fields = columns.filter((column) => isCardField(column.placement));
   if (fields.length === 0) return null;
   return (
-    <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-border pt-3">
+    <dl className="mt-3 border-t border-border">
       {fields.map((field) => {
         const Icon = field.icon;
-        const wide = fieldSpan(field.placement) === 'wide';
         return (
-          <div key={field.key} className={cn('min-w-0', wide && 'col-span-2')}>
-            <dt className="mb-0.5 flex items-center gap-1 text-xs text-muted-foreground">
+          <div
+            key={field.key}
+            className="grid grid-cols-[minmax(0,45%)_minmax(0,1fr)] items-baseline gap-3 border-b border-border py-2.5 last:border-b-0"
+          >
+            <dt className="flex min-w-0 items-center gap-1 text-sm text-muted-foreground">
               {Icon ? <Icon className="size-3.5 shrink-0" aria-hidden /> : null}
               {field.cardLabel ?? field.label}
             </dt>
-            <dd className="text-sm wrap-break-word">{cardValue(field, row)}</dd>
+            <dd className="min-w-0 text-right text-sm wrap-break-word">{cardValue(field, row)}</dd>
           </div>
         );
       })}
@@ -146,9 +151,9 @@ function RecordPanel<Row>({
       data-row-id={onRowOpen ? id : undefined}
       tabIndex={onRowOpen ? 0 : undefined}
       className={cn(
-        'p-3.5',
+        'p-4',
         onRowOpen &&
-          'cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring',
+          'cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
       )}
       onKeyDown={(event) => rowKeyDown(event, row, onRowOpen)}
       onClick={
@@ -160,6 +165,15 @@ function RecordPanel<Row>({
       }
     >
       <div className="flex items-start gap-2.5">
+        {selection ? (
+          <div className="flex size-11 shrink-0 items-center justify-center">
+            <Checkbox
+              checked={selection.selected.has(id)}
+              onCheckedChange={(checked) => selection.onToggleOne(id, checked === true)}
+              aria-label={selection.rowLabel(row)}
+            />
+          </div>
+        ) : null}
         {lead.map((column) => (
           <div
             key={column.key}
@@ -178,12 +192,12 @@ function RecordPanel<Row>({
         ))}
         <div className="min-w-0 flex-1">
           {title.map((column) => (
-            <div key={column.key} className="text-sm leading-snug font-semibold wrap-break-word">
+            <div key={column.key} className="text-base leading-snug font-semibold wrap-break-word">
               {cardValue(column, row)}
             </div>
           ))}
           {identity.length > 0 ? (
-            <p className="mt-0.5 text-xs text-muted-foreground">
+            <p className="mt-0.5 text-sm text-muted-foreground">
               {identity.map((column) => (
                 <span key={column.key} className="mr-3 last:mr-0">
                   {column.identityPrefix}
@@ -193,24 +207,11 @@ function RecordPanel<Row>({
             </p>
           ) : null}
         </div>
-        {selection ? (
-          <div className="flex size-11 shrink-0 items-center justify-center">
-            <Checkbox
-              checked={selection.selected.has(id)}
-              onCheckedChange={(checked) => selection.onToggleOne(id, checked === true)}
-              aria-label={selection.rowLabel(row)}
-            />
-          </div>
-        ) : null}
-      </div>
-      {status.length > 0 || pills.length > 0 ? (
-        <div className="mt-3 flex items-center justify-between gap-2">
-          <div className="flex min-w-0 flex-wrap items-center gap-1">
+        {status.length > 0 || pills.length > 0 ? (
+          <div className="flex max-w-[46%] shrink-0 flex-wrap items-center justify-end gap-1">
             {status.map((column) => (
               <div key={column.key}>{cardValue(column, row)}</div>
             ))}
-          </div>
-          <div className="flex shrink-0 flex-wrap justify-end gap-1">
             {pills.map((column) => (
               <span
                 key={column.key}
@@ -220,8 +221,8 @@ function RecordPanel<Row>({
               </span>
             ))}
           </div>
-        </div>
-      ) : null}
+        ) : null}
+      </div>
       <CardFields columns={columns} row={row} />
       {renderActions ? (
         <div data-slot="record-actions" className="mt-3.5 border-t border-border pt-3">
@@ -256,7 +257,7 @@ function SelectionBar<Row>({
           className={cn(
             'flex gap-2',
             narrow
-              ? 'w-full [&_[data-slot=button]]:min-w-0 [&_[data-slot=button]]:flex-1'
+              ? 'w-full **:data-[slot=button]:min-w-0 **:data-[slot=button]:flex-1'
               : 'ml-auto',
           )}
         >
@@ -407,7 +408,7 @@ export function ResponsiveRecords<Row>({
                   tabIndex={onRowOpen ? 0 : undefined}
                   className={
                     onRowOpen
-                      ? 'cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring'
+                      ? 'cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
                       : undefined
                   }
                   onKeyDown={(event) => rowKeyDown(event, row, onRowOpen)}
@@ -434,7 +435,7 @@ export function ResponsiveRecords<Row>({
                     </TableCell>
                   ))}
                   {renderActions ? (
-                    <TableCell className="min-w-0">{renderActions(row)}</TableCell>
+                    <TableCell className="whitespace-nowrap">{renderActions(row)}</TableCell>
                   ) : null}
                 </TableRow>
               );

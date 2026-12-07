@@ -562,13 +562,13 @@ export function AssessmentRoundResultsPage() {
                 actionsLabel="Actions"
                 renderActions={(row) => (
                   <RowActions
+                    presentation={narrow ? 'buttons' : 'menu'}
                     view={{ onClick: () => setOpenRow(row) }}
                     remove={
                       canPublish && row.attemptsStarted > 0
                         ? { label: 'Delete attempts', onClick: () => void onDeleteRow(row) }
                         : undefined
                     }
-                    iconsOnly={narrow}
                   />
                 )}
                 empty={

@@ -409,6 +409,7 @@ export function RegistrationsPage({ kind }: { kind: ActivityKind }) {
             }}
             renderActions={(row) => (
               <RowActions
+                presentation={narrow ? 'buttons' : 'menu'}
                 view={{
                   to: isQuiz
                     ? `/quizzes/registrations/${row.registrationId}`
@@ -432,7 +433,6 @@ export function RegistrationsPage({ kind }: { kind: ActivityKind }) {
                       }
                     : undefined
                 }
-                iconsOnly={narrow}
               />
             )}
             onRowOpen={(row) =>

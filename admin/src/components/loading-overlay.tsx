@@ -4,7 +4,7 @@ import { Loader2Icon } from 'lucide-react';
 export function LoadingOverlay() {
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-background/80 pointer-events-auto"
+      className="fixed inset-0 z-100 flex items-center justify-center bg-background/80 pointer-events-auto"
       role="alertdialog"
       aria-modal="true"
       aria-labelledby="api-loading-label"

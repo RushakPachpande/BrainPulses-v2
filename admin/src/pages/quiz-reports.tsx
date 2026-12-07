@@ -464,13 +464,13 @@ export function QuizResultsPage() {
                 actionsLabel="Actions"
                 renderActions={(row) => (
                   <RowActions
+                    presentation={narrow ? 'buttons' : 'menu'}
                     view={{ onClick: () => setOpenId(row.registrationId) }}
                     remove={
                       canPublish && row.attemptsStarted > 0
                         ? { label: 'Delete attempts', onClick: () => void onDeleteRow(row) }
                         : undefined
                     }
-                    iconsOnly={narrow}
                   />
                 )}
                 empty={

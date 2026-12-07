@@ -295,7 +295,7 @@ export function DesignSystemPage() {
                     <input
                       type="radio"
                       name="preview-question"
-                      className="mt-1 size-4 accent-[var(--primary)]"
+                      className="mt-1 size-4 accent-(--primary)"
                       checked={isSelected}
                       onChange={() => setSelected(index)}
                     />

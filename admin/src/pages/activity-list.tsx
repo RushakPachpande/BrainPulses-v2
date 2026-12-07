@@ -472,6 +472,7 @@ export function ActivityListPage({ kind }: { kind: ActivityKind }) {
             }}
             renderActions={(item) => (
               <RowActions
+                presentation={narrow ? 'buttons' : 'menu'}
                 view={{ to: `${listPath}/${item.id}` }}
                 edit={canEdit ? { to: `${listPath}/${item.id}/edit` } : undefined}
                 report={{ to: `${listPath}/reports?activityId=${item.id}` }}
@@ -480,7 +481,6 @@ export function ActivityListPage({ kind }: { kind: ActivityKind }) {
                     ? { label: 'Delete', onClick: () => void onDeleteActivity(item) }
                     : undefined
                 }
-                iconsOnly={narrow}
               />
             )}
             onRowOpen={(item) => navigate(`${listPath}/${item.id}`)}

@@ -624,7 +624,7 @@ function PaletteItem({
         onClick={onAdd}
       >
         <Icon aria-hidden />
-        <span className="min-w-0 text-[13px] leading-tight break-words">{label}</span>
+        <span className="min-w-0 text-[13px] leading-tight wrap-break-word">{label}</span>
       </Button>
     </div>
   );

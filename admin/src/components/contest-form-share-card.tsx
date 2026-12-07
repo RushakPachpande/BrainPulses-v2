@@ -127,7 +127,7 @@ export function ContestFormShareCard({
           ) : (
             <div className="size-32 rounded-lg border border-dashed border-border" aria-hidden />
           )}
-          <div className="flex min-w-[14rem] flex-1 flex-col gap-2">
+          <div className="flex min-w-56 flex-1 flex-col gap-2">
             <p className="font-medium">QR code</p>
             <p className="text-sm text-muted-foreground">
               Scans to this registration page. Print it on posters or show it on a screen. Click the

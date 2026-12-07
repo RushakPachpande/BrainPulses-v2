@@ -86,7 +86,6 @@
     "build:deploy": "npm run build --prefix api && npm run build --prefix admin && npm run build --prefix participant && prisma migrate deploy --prefix api && prisma generate --prefix api"
   },
   "devDependencies": {
-    "concurrently": "^10.0.7",
-    "npm-check-updates": "^17.2.5"
+    "concurrently": "^10.0.7"
   }
 }

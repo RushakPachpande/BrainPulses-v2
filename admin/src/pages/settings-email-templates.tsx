@@ -200,7 +200,7 @@ export function EmailTemplatesPage() {
               canManage
                 ? (row) => (
                     <RowActions
-                      iconsOnly={narrow}
+                      presentation={narrow ? 'buttons' : 'menu'}
                       edit={{ onClick: () => setEditor(row) }}
                       remove={{ onClick: () => void onDelete(row) }}
                     />
@@ -331,7 +331,7 @@ function TemplateEditorDialog({
           </Field>
 
           <div className="flex flex-wrap items-end gap-2">
-            <Field className="min-w-[12rem] flex-1">
+            <Field className="min-w-48 flex-1">
               <FieldLabel>Form for field variables</FieldLabel>
               <Select
                 value={formId || '__none__'}

@@ -20,7 +20,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useAuth } from '@/contexts/auth-context';
 import { PageHeaderActions } from '@/contexts/page-header';
 import { useContainerNarrow } from '@/hooks/use-container-narrow';
@@ -347,91 +346,42 @@ export function ParticipantsPage() {
                 onSort: (key) => toggleSort(key as FormSortKey),
               }}
               renderActions={(form) => (
-                <div
-                  data-icons-only={narrow ? '' : undefined}
-                  className={
-                    narrow
-                      ? 'flex w-full min-w-0 flex-wrap items-center gap-2'
-                      : 'flex flex-wrap items-center gap-2'
+                <RowActions
+                  presentation={narrow ? 'buttons' : 'menu'}
+                  extra={[
+                    ...(form.link
+                      ? [
+                          {
+                            label: 'Copy link',
+                            icon: CopyIcon,
+                            place: 'before' as const,
+                            onClick: () => {
+                              void navigator.clipboard.writeText(form.link);
+                              toast.success('Link copied');
+                            },
+                          },
+                        ]
+                      : []),
+                    ...(canMutate &&
+                    form.quizCount + form.assessmentCount === 0 &&
+                    form.status === 'saved'
+                      ? [
+                          {
+                            label: 'Assign activity',
+                            icon: PlusIcon,
+                            onClick: () => navigate(`/participants/forms/${form.id}/edit?step=2`),
+                          },
+                        ]
+                      : []),
+                  ]}
+                  view={{ to: `/participants/forms/${form.id}` }}
+                  edit={canMutate ? { to: `/participants/forms/${form.id}/edit` } : undefined}
+                  remove={
+                    isSuperAdmin
+                      ? { label: 'Delete', onClick: () => void onDeleteForm(form) }
+                      : undefined
                   }
-                >
-                  {form.link ? (
-                    narrow ? (
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <span className="inline-flex">
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="icon"
-                              aria-label="Copy link"
-                              onClick={() => {
-                                void navigator.clipboard.writeText(form.link);
-                                toast.success('Link copied');
-                              }}
-                            >
-                              <CopyIcon aria-hidden="true" />
-                            </Button>
-                          </span>
-                        </TooltipTrigger>
-                        <TooltipContent>Copy link</TooltipContent>
-                      </Tooltip>
-                    ) : (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => {
-                          void navigator.clipboard.writeText(form.link);
-                          toast.success('Link copied');
-                        }}
-                      >
-                        <CopyIcon data-icon="inline-start" aria-hidden="true" />
-                        Copy link
-                      </Button>
-                    )
-                  ) : null}
-                  <RowActions
-                    view={{ to: `/participants/forms/${form.id}` }}
-                    edit={canMutate ? { to: `/participants/forms/${form.id}/edit` } : undefined}
-                    remove={
-                      isSuperAdmin
-                        ? { label: 'Delete', onClick: () => void onDeleteForm(form) }
-                        : undefined
-                    }
-                    iconsOnly={narrow}
-                  />
-                  {canMutate &&
-                  form.quizCount + form.assessmentCount === 0 &&
-                  form.status === 'saved' ? (
-                    narrow ? (
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <span className="inline-flex">
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="icon"
-                              aria-label="Assign activity"
-                              onClick={() => navigate(`/participants/forms/${form.id}/edit?step=2`)}
-                            >
-                              <PlusIcon aria-hidden="true" />
-                            </Button>
-                          </span>
-                        </TooltipTrigger>
-                        <TooltipContent>Assign activity</TooltipContent>
-                      </Tooltip>
-                    ) : (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => navigate(`/participants/forms/${form.id}/edit?step=2`)}
-                      >
-                        <PlusIcon data-icon="inline-start" aria-hidden="true" />
-                        Assign activity
-                      </Button>
-                    )
-                  ) : null}
-                </div>
+                />
               )}
               onRowOpen={(form) => navigate(`/participants/forms/${form.id}`)}
             />
