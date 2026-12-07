@@ -18,4 +18,4 @@ Verified on 2026-10-18 against `BrainPulses_v2_DateTimePicker_Integrated.zip`.
 
 `npm run typecheck:admin` and `npm run typecheck:client` were attempted, but the archive deliberately excludes `node_modules`; the checks cannot resolve installed package types including `vite/client`, `@types/node` and React JSX types. These are missing-dependency failures, **not evidence that a full application build passed**. Runtime interaction and browser checks are unverified.
 
-Install dependencies locally (`npm run cleaninstall` from the repository root, or `npm ci` inside each app), then run `npm run typecheck`, `npm run build`, and your existing tests. Manually exercise light/dark switching, DateTimePicker opening and focus, Admin Settings → Design System, and client quiz/assessment forms.
+Install dependencies locally (`npm run cleaninstall` from the repository root, or `npm ci` inside each app), then run `npm run typecheck`, `npm run build`, and your existing tests. Manually exercise light/dark switching, DateTimePicker opening and focus, and client quiz/assessment forms.

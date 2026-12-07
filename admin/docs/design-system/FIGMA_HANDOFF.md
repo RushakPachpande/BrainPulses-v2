@@ -47,4 +47,4 @@ Keep quiz and assessment separate where business rules differ; reuse structural 
 
 ## Implementation reference
 
-Use the running Admin route `/settings/design-system` as a living component specimen board. For this app, the CSS source is `src/styles/tokens.css`, and `docs/design-system/tokens.json` is the generated representation. This handoff is a specification, **not** an editable Figma document; importing into Figma is a separate step.
+The CSS source is `src/styles/tokens.css`, and `docs/design-system/tokens.json` is the generated representation. This handoff is a specification, **not** an editable Figma document; importing into Figma is a separate step.

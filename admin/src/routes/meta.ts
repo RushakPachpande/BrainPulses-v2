@@ -82,11 +82,6 @@ export const pageMeta: Record<string, PageMeta> = {
     title: 'Email templates',
     description: 'HTML email templates with variables for registration messages.',
   },
-  '/settings/design-system': {
-    crumb: 'BrainPulses / Settings / Design System',
-    title: 'Design System',
-    description: 'The BrainPulses brand, shared design tokens, and interactive UI patterns.',
-  },
 };
 
 export function resolvePageMeta(pathname: string): PageMeta {

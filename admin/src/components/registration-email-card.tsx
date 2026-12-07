@@ -20,11 +20,12 @@ import { Switch } from '@/components/ui/switch';
 import { useAuth } from '@/contexts/auth-context';
 import { ApiError } from '@/lib/api-client';
 import type { FormField } from '@/lib/contest-form';
-import { variableGroupsForFields } from '@/lib/email-variables';
+import { variableGroupsForFields, type ActivityKind } from '@/lib/email-variables';
 import { adminQueryKeys } from '@/lib/query-keys';
 import { useOrgId } from '@/hooks/use-org-id';
 import { listEmailAccounts } from '@/services/email-accounts';
 import { listEmailTemplates } from '@/services/email-templates';
+import { emailNeedsNewTab, openEmailPreviewTab } from '@/lib/email-preview';
 import { previewContestEmail, sendContestEmailTest } from '@/services/contest-forms';
 
 const NONE = '__default__';
@@ -37,6 +38,7 @@ export function RegistrationEmailCard({
   body,
   accountId,
   fields = [],
+  activityKinds,
   onChange,
 }: {
   formId?: string;
@@ -45,6 +47,7 @@ export function RegistrationEmailCard({
   body: string;
   accountId: string | null;
   fields?: FormField[];
+  activityKinds?: ActivityKind[];
   onChange: (next: {
     emailEnabled?: boolean;
     emailSubject?: string;
@@ -73,7 +76,10 @@ export function RegistrationEmailCard({
     queryFn: ({ signal }) => listEmailTemplates(signal),
     enabled: Boolean(orgId),
   });
-  const groups = useMemo(() => variableGroupsForFields(fields), [fields]);
+  const groups = useMemo(
+    () => variableGroupsForFields(fields, activityKinds),
+    [activityKinds, fields],
+  );
   const designed = /<style\b/i.test(body) || /<!DOCTYPE/i.test(body) || /<html\b/i.test(body);
 
   useEffect(() => {
@@ -85,15 +91,25 @@ export function RegistrationEmailCard({
     iframeRef.current.srcdoc = preview;
   }, [designed, preview]);
 
+  async function showPreview(html: string) {
+    if (emailNeedsNewTab(html)) {
+      const opened = await openEmailPreviewTab(html);
+      if (!opened) toast.error('Allow pop-ups to preview this email.');
+      setPreview(null);
+      return;
+    }
+    setPreview(html);
+  }
+
   async function onPreview() {
     if (!formId) {
-      setPreview(body);
+      await showPreview(body);
       return;
     }
     setBusy(true);
     try {
       const rendered = await previewContestEmail(formId, { subject, body, accountId });
-      setPreview(rendered.html);
+      await showPreview(rendered.html);
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : 'Could not preview the email.');
     } finally {
@@ -215,6 +231,7 @@ export function RegistrationEmailCard({
           <EmailBodyEditor
             value={body}
             fields={fields}
+            activityKinds={activityKinds}
             onChange={(html) => onChange({ emailBody: html })}
           />
         </Field>

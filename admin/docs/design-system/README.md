@@ -65,7 +65,7 @@ The brand tonal ramp is `--brand-50` through `--brand-900` (`--brand-600` matche
 | Question options | production quiz builder / attempt controls | `pages/attempt`        | Clearly selected state, not hue-only; recover previous answer              |
 | Theme            | `ThemeProvider`                            | `use-client-theme`     | `.dark` on `<html>`; preserve existing app-specific storage keys           |
 
-Do not create a second UI component framework. Prefer the existing primitives within each app. The admin design-system screen at `/settings/design-system` is a **non-destructive showcase**: controls on the page do not modify stored quiz/assessment data.
+Do not create a second UI component framework. Prefer the existing primitives within each app.
 
 ## Accessibility and usability
 

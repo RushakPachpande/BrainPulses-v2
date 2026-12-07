@@ -6,6 +6,8 @@ import { badRequest, notFound } from '../../lib/errors.js';
 import { enqueueJob } from '../../lib/queue/queues.js';
 import { readInlineImage } from '../files/service.js';
 import {
+  formActivityIds,
+  normalizeFields,
   normalizeRules,
   resolveAssignment,
   type AnswerValue,
@@ -16,9 +18,13 @@ import { deliverMessage } from './accounts.js';
 import { participantLoginUrl, participantQuizUrl } from './config.js';
 import { emailHtmlText, sanitizeEmailHtml } from './html.js';
 import {
+  activityNameLists,
+  applyImagePlaceholders,
   fillPlaceholders,
+  formContactValues,
+  imageTokensFor,
   SAMPLE_PLACEHOLDERS,
-  valuesFromAnswers,
+  type EmailImageTokens,
   type PlaceholderValues,
 } from './placeholders.js';
 import { RetryableMailError } from './oauth.js';
@@ -69,9 +75,11 @@ export function chooseTemplate(input: {
 export function renderEmail(
   template: { subject: string; body: string },
   values: PlaceholderValues,
+  images: Partial<EmailImageTokens> = {},
 ): { subject: string; html: string; text: string } {
   const subject = fillPlaceholders(template.subject, values, false).slice(0, 160);
-  const html = fillPlaceholders(sanitizeEmailHtml(template.body), values, true);
+  const withImages = applyImagePlaceholders(sanitizeEmailHtml(template.body), images);
+  const html = fillPlaceholders(withImages, values, true);
   return { subject, html, text: emailHtmlText(html) || subject };
 }
 
@@ -240,15 +248,44 @@ export async function markMailLogFailed(
   });
 }
 
-function namesFromAnswers(fields: FormField[], answers: Record<string, AnswerValue>) {
-  const read = (key: string) => {
-    const field = fields.find((item) => item.key === key && !item.deleted);
-    const value = field ? answers[field.id] : '';
-    return typeof value === 'string' ? value.trim() : '';
-  };
-  const first = read('first_name');
-  const last = read('last_name');
-  return { first, name: `${first} ${last}`.trim() || first };
+type MailActivity = {
+  id: string;
+  name: string;
+  kind: 'quiz' | 'assessment';
+  imageFileId: string | null;
+};
+
+async function loadFormMailContext(organizationId: string, formId: string) {
+  return prisma.contestRegistrationForm.findFirst({
+    where: { id: formId, organizationId },
+    select: {
+      assignmentMode: true,
+      rules: true,
+      fallbackActivityIds: true,
+      fields: true,
+      contest: { select: { name: true, imageFileId: true } },
+      sponsor: { select: { name: true, imageFileId: true } },
+      quizzes: {
+        select: {
+          activityId: true,
+          activity: { select: { id: true, name: true, kind: true, imageFileId: true } },
+        },
+      },
+    },
+  });
+}
+
+function listedActivities(
+  row: NonNullable<Awaited<ReturnType<typeof loadFormMailContext>>>,
+  activityIds: string[],
+): MailActivity[] {
+  const wanted = new Set(activityIds);
+  return row.quizzes
+    .map((quiz) => quiz.activity)
+    .filter(
+      (activity): activity is MailActivity =>
+        wanted.has(activity.id) && (activity.kind === 'quiz' || activity.kind === 'assessment'),
+    );
 }
 
 export async function deliverRegistrationEmail(logId: string, organizationId: string) {
@@ -293,44 +330,47 @@ export async function deliverRegistrationEmail(logId: string, organizationId: st
     return fail('failed', 'Reconnect this account in Settings.');
   }
 
-  const fields = (Array.isArray(log.form.fields) ? log.form.fields : []) as FormField[];
+  const fields = normalizeFields(log.form.fields);
   const answers = (log.submission.answers ?? {}) as Record<string, AnswerValue>;
-  const person = namesFromAnswers(fields, answers);
-  const activities = await prisma.registration.findMany({
-    where: { organizationId, participantId: log.submission.participantId, status: 'assigned' },
-    select: { activity: { select: { name: true } } },
-  });
-  const formMeta = await prisma.contestRegistrationForm.findFirst({
-    where: { id: log.formId, organizationId },
-    select: {
-      contest: { select: { name: true } },
-      sponsor: { select: { name: true } },
-    },
-  });
+  const formMeta = await loadFormMailContext(organizationId, log.formId);
   const contestName = formMeta?.contest?.name || 'your contest';
-  const answerValues = valuesFromAnswers(fields, answers);
+  const assigned = formMeta
+    ? listedActivities(
+        formMeta,
+        resolveAssignment({
+          mode: formMeta.assignmentMode,
+          defaultActivityIds:
+            formMeta.assignmentMode === 'all'
+              ? formMeta.quizzes.map((quiz) => quiz.activityId)
+              : [],
+          rules: normalizeRules(formMeta.rules),
+          fallbackActivityIds: formMeta.fallbackActivityIds,
+          fields,
+          answers,
+        }).activityIds,
+      )
+    : [];
+  const names = activityNameLists(assigned);
   const values: PlaceholderValues = {
-    ...answerValues,
-    name: person.name || log.submission.participant.name,
-    first_name: person.first || log.submission.participant.firstName || person.name,
-    last_name:
-      answerValues.last_name ||
-      (log.submission.participant.name || '')
-        .replace(person.first, '')
-        .trim() ||
-      '',
-    email: email,
-    mobile: log.submission.mobile?.trim() || log.submission.participant.phone?.trim() || '',
+    ...formContactValues(fields, answers),
     registration_id: log.submission.participant.code,
     login_link: participantLoginUrl(),
     quiz_link: participantQuizUrl(),
-    quiz_names: activities.map((row) => row.activity.name).join(', '),
+    quiz_names: names.quiz_names,
+    assessment_names: names.assessment_names,
     form_name: contestName,
     contest_name: contestName,
     sponsor_name: formMeta?.sponsor?.name || '',
   };
+  const imageTokens = imageTokensFor({
+    sponsorName: formMeta?.sponsor?.name || '',
+    sponsorImageFileId: formMeta?.sponsor?.imageFileId ?? null,
+    contestName,
+    contestImageFileId: formMeta?.contest?.imageFileId ?? null,
+    activities: assigned,
+  });
 
-  const rendered = renderEmail(chosen, values);
+  const rendered = renderEmail(chosen, values, imageTokens);
   const images = await loadImages(organizationId, rendered.html);
   const result = await deliverMessage(organizationId, account.id, {
     fromName: account.senderName,
@@ -395,31 +435,48 @@ export async function previewRegistrationCopy(
   formId: string,
   input: { subject: string; body: string },
 ) {
-  const form = await prisma.contestRegistrationForm.findFirst({
-    where: { organizationId, id: formId },
-    select: {
-      fields: true,
-      contest: { select: { name: true } },
-      sponsor: { select: { name: true } },
-    },
-  });
+  const form = await loadFormMailContext(organizationId, formId);
   if (!form) throw notFound('Registration form not found.');
-  const fields = (Array.isArray(form.fields) ? form.fields : []) as FormField[];
-  const sampleAnswers: PlaceholderValues = {};
+  const fields = normalizeFields(form.fields);
+  const sampleAnswers: Record<string, AnswerValue> = {};
   for (const field of fields) {
     if (field.deleted) continue;
-    sampleAnswers[field.key] = field.label || field.key;
+    sampleAnswers[field.id] = field.label || field.key;
   }
   const contestName = form.contest?.name || SAMPLE_PLACEHOLDERS.contest_name;
-  return renderEmail(input, {
-    ...SAMPLE_PLACEHOLDERS,
-    ...sampleAnswers,
-    form_name: contestName,
-    contest_name: contestName,
-    sponsor_name: form.sponsor?.name || SAMPLE_PLACEHOLDERS.sponsor_name,
-    login_link: participantLoginUrl(),
-    quiz_link: participantQuizUrl(),
-  });
+  const possible = listedActivities(
+    form,
+    formActivityIds({
+      mode: form.assignmentMode,
+      defaultActivityIds:
+        form.assignmentMode === 'all' ? form.quizzes.map((quiz) => quiz.activityId) : [],
+      rules: normalizeRules(form.rules),
+      fallbackActivityIds: form.fallbackActivityIds,
+    }),
+  );
+  const names = activityNameLists(possible);
+  return renderEmail(
+    input,
+    {
+      ...SAMPLE_PLACEHOLDERS,
+      ...formContactValues(fields, sampleAnswers),
+      registration_id: SAMPLE_PLACEHOLDERS.registration_id,
+      login_link: participantLoginUrl(),
+      quiz_link: participantQuizUrl(),
+      quiz_names: names.quiz_names,
+      assessment_names: names.assessment_names,
+      form_name: contestName,
+      contest_name: contestName,
+      sponsor_name: form.sponsor?.name || SAMPLE_PLACEHOLDERS.sponsor_name,
+    },
+    imageTokensFor({
+      sponsorName: form.sponsor?.name || SAMPLE_PLACEHOLDERS.sponsor_name,
+      sponsorImageFileId: form.sponsor?.imageFileId ?? null,
+      contestName,
+      contestImageFileId: form.contest?.imageFileId ?? null,
+      activities: possible,
+    }),
+  );
 }
 
 export async function sendRegistrationTest(

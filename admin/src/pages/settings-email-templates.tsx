@@ -42,11 +42,13 @@ import { useOrgId } from '@/hooks/use-org-id';
 import { canManageUsersOrSettings } from '@/lib/access';
 import { ApiError } from '@/lib/api-client';
 import {
+  activityKindsForForm,
   buildSampleTemplateHtml,
   extractVariables,
   SYSTEM_VARIABLE_KEYS,
   variableGroupsForFields,
 } from '@/lib/email-variables';
+import { emailNeedsNewTab, fillTemplatePreview, openEmailPreviewTab } from '@/lib/email-preview';
 import { adminQueryKeys } from '@/lib/query-keys';
 import { getContestForm, getContestFormOverview } from '@/services/contest-forms';
 import {
@@ -267,9 +269,21 @@ function TemplateEditorDialog({
     enabled: Boolean(formId) && open,
   });
 
+  const activityKinds = useMemo(
+    () =>
+      formQuery.data
+        ? activityKindsForForm({
+            assignmentMode: formQuery.data.assignmentMode,
+            quizzes: formQuery.data.quizzes,
+            rules: formQuery.data.rules,
+            fallbackActivityIds: formQuery.data.fallbackActivityIds,
+          })
+        : undefined,
+    [formQuery.data],
+  );
   const groups = useMemo(
-    () => variableGroupsForFields(formQuery.data?.fields ?? []),
-    [formQuery.data?.fields],
+    () => variableGroupsForFields(formQuery.data?.fields ?? [], activityKinds),
+    [activityKinds, formQuery.data?.fields],
   );
   const variables = extractVariables(html);
   const unknown = variables.filter(
@@ -390,7 +404,33 @@ function TemplateEditorDialog({
                 if (file) void onFile(file);
               }}
             />
-            <Button type="button" variant="outline" onClick={() => setPreview((v) => !v)}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                const filled = fillTemplatePreview(
+                  html,
+                  formQuery.data
+                    ? {
+                        contestName: formQuery.data.contestName,
+                        sponsorName: formQuery.data.sponsorName,
+                        contestImageFileId: formQuery.data.contestImageFileId,
+                        sponsorImageFileId: formQuery.data.sponsorImageFileId,
+                        fields: formQuery.data.fields,
+                        quizzes: formQuery.data.quizzes,
+                      }
+                    : undefined,
+                );
+                if (emailNeedsNewTab(html) || emailNeedsNewTab(filled)) {
+                  void openEmailPreviewTab(filled).then((opened) => {
+                    if (!opened) toast.error('Allow pop-ups to preview this email.');
+                  });
+                  setPreview(false);
+                  return;
+                }
+                setPreview((current) => !current);
+              }}
+            >
               <EyeIcon data-icon="inline-start" />
               {preview ? 'Hide preview' : 'Preview'}
             </Button>
@@ -478,6 +518,12 @@ function SampleDownloadDialog({
     const html = buildSampleTemplateHtml(
       formQuery.data.fields,
       formQuery.data.contestName || 'Contest',
+      activityKindsForForm({
+        assignmentMode: formQuery.data.assignmentMode,
+        quizzes: formQuery.data.quizzes,
+        rules: formQuery.data.rules,
+        fallbackActivityIds: formQuery.data.fallbackActivityIds,
+      }),
     );
     const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
     const url = URL.createObjectURL(blob);

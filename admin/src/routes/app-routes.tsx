@@ -63,9 +63,6 @@ const EmailAccountsPage = lazy(() =>
 const EmailTemplatesPage = lazy(() =>
   import('@/pages/settings-email-templates').then((m) => ({ default: m.EmailTemplatesPage })),
 );
-const DesignSystemPage = lazy(() =>
-  import('@/pages/design-system').then((m) => ({ default: m.DesignSystemPage })),
-);
 
 function SuspenseOutlet() {
   return (
@@ -214,9 +211,6 @@ export function AppRoutes() {
           <Route path="settings/templates" element={<EmailTemplatesPage />} />
           <Route path="settings/participant-portal" element={<Navigate to="/settings" replace />} />
           <Route path="settings/student-portal" element={<Navigate to="/settings" replace />} />
-          <Route element={<RequireAccess gate={{ type: 'superAdmin' }} />}>
-            <Route path="settings/design-system" element={<DesignSystemPage />} />
-          </Route>
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Route>
       </Route>

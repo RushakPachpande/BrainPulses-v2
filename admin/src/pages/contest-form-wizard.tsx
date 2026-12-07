@@ -21,6 +21,7 @@ import { ContestFormCreateDialog } from '@/components/contest-form-create-dialog
 import { ContestFormPreview } from '@/components/contest-form-preview';
 import { ContestFormRules, Note } from '@/components/contest-form-rules';
 import { RegistrationEmailCard } from '@/components/registration-email-card';
+import { activityKindsForForm } from '@/lib/email-variables';
 import { ContestFormSettingsPanel } from '@/components/contest-form-settings-panel';
 import { ContestFormShareCard } from '@/components/contest-form-share-card';
 import { ContestFormSummary } from '@/components/contest-form-summary';
@@ -745,6 +746,13 @@ export function ContestFormWizardPage({ mode }: { mode: 'create' | 'edit' }) {
             body={draft.emailBody ?? ''}
             accountId={draft.emailAccountId}
             fields={draft.fields}
+            activityKinds={activityKindsForForm({
+              assignmentMode: draft.assignmentMode,
+              quizzes: draft.quizzes,
+              rules: draft.rules,
+              fallbackActivityIds: draft.fallbackActivityIds,
+              catalog: activities,
+            })}
             onChange={patch}
           />
           <WhoCanRegister draft={draft} issues={issueMap} onChange={patch} />

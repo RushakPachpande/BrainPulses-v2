@@ -19,7 +19,6 @@ import { useConfirm } from '@/components/use-confirm';
 import { useAuth } from '@/contexts/auth-context';
 import { Button } from '@/components/ui/button';
 import { ThemeToggle } from '@/components/theme-toggle';
-import { isSuperAdmin } from '@/lib/access';
 import { ApiError } from '@/lib/api-client';
 import { ChangePasswordDialog } from '@/pages/change-password-dialog';
 import { changeOwnPassword } from '@/services';
@@ -105,7 +104,6 @@ const nav: NavGroupItem[] = [
       { to: '/settings/email-accounts', label: 'Email accounts', end: true },
       { to: '/settings/templates', label: 'Templates', end: true },
       { to: '/users', label: 'Users', end: true },
-      { to: '/settings/design-system', label: 'Design System', end: true },
     ],
   },
 ];
@@ -420,14 +418,6 @@ export function AdminLayout() {
     .join('')
     .slice(0, 2)
     .toUpperCase();
-  const navItems = nav.map((item) => {
-    if (item.to !== '/settings' || !item.children) return item;
-    if (auth.status === 'authenticated' && isSuperAdmin(auth.membership)) return item;
-    return {
-      ...item,
-      children: item.children.filter((child) => child.to !== '/settings/design-system'),
-    };
-  });
 
   useEffect(() => {
     document.title = `${meta.title} · BrainPulses Admin`;
@@ -476,7 +466,7 @@ export function AdminLayout() {
             <SidebarGroup>
               <SidebarGroupContent>
                 <SidebarMenu className="gap-2 group-data-[collapsible=icon]:items-center">
-                  {navItems.map((item) => (
+                  {nav.map((item) => (
                     <NavItem key={item.to} item={item} pathname={pathname} />
                   ))}
                 </SidebarMenu>

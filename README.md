@@ -24,7 +24,7 @@ Production runs **API + BullMQ worker + Admin + Participant**. The old `client/`
 - **Registrations** per quiz and per assessment, with view/edit pages, manual registration, and attempt status.
 - **Reports & Results**: one row per participant per quiz or round (best attempt), result detail with answer review, reattempt grants (continue or restart), disqualify/requalify, publish/unpublish results, import marks, and Excel report download.
 - **Email**: connect Microsoft, Google, or Zoho mailboxes (OAuth) under **Settings → Email accounts**, maintain an organization-level HTML **template library** with variables, and send registration emails through a hardened mail queue.
-- **Settings**: organization details, participant login image, users (super admin / admin, full or view-only access per activity kind), and a super-admin **Design System** page.
+- **Settings**: organization details, participant login image, and users (super admin / admin, full or view-only access per activity kind).
 - Light/dark theme, responsive layout, view-only users blocked in both UI and API.
 
 ### Participant (`participant/`)
@@ -166,6 +166,6 @@ Admin loads its tokens from `admin/src/styles/tokens.css`. Participant's live st
 | Admin       | [`admin/src/styles/tokens.css`](admin/src/styles/tokens.css)             | `admin/src/components/date-time-picker.*`       | [`admin/docs/design-system/`](admin/docs/design-system/)             |
 | Participant | [`participant/src/styles/tokens.css`](participant/src/styles/tokens.css) | `participant/src/components/date-time-picker.*` | [`participant/docs/design-system/`](participant/docs/design-system/) |
 
-Admin also has an interactive **Settings → Design System** page (`/settings/design-system`, super admin only). Regenerate a design-token JSON export with `npm run design:tokens:admin` or `npm run design:tokens:participant`. See [`docs/design/INDEPENDENT_APPS_MIGRATION.md`](docs/design/INDEPENDENT_APPS_MIGRATION.md) for background.
+Regenerate a design-token JSON export with `npm run design:tokens:admin` or `npm run design:tokens:participant`. See [`docs/design/INDEPENDENT_APPS_MIGRATION.md`](docs/design/INDEPENDENT_APPS_MIGRATION.md) for background.
 
 For standalone startup, run `npm ci && npm run dev` inside the chosen app directory. Keep `node_modules`, generated builds, and secrets out of source archives.

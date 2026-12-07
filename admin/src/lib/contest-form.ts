@@ -208,6 +208,7 @@ export type ContestFormQuiz = {
   id: string;
   name: string;
   kind?: 'quiz' | 'assessment';
+  imageFileId?: string | null;
   startsAt: string | null;
   endsAt: string | null;
   availability: 'Draft' | 'Scheduled' | 'Active' | 'Ended';

@@ -28,7 +28,10 @@ export function VariableInsertMenu({
           Insert variable
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="max-h-80 w-64 overflow-y-auto">
+      <DropdownMenuContent
+        align="start"
+        className="max-h-80 w-[min(28rem,calc(100vw-1.5rem))] min-w-[min(28rem,calc(100vw-1.5rem))] overflow-y-auto"
+      >
         {groups.map((group, index) => (
           <DropdownMenuGroup key={group.id}>
             {index > 0 ? <DropdownMenuSeparator /> : null}
@@ -36,10 +39,11 @@ export function VariableInsertMenu({
             {group.items.map((item) => (
               <DropdownMenuItem
                 key={`${group.id}-${item.key}`}
+                className="min-h-11 items-center gap-3 whitespace-normal"
                 onSelect={() => onInsert(tokenMarkup(item.key))}
               >
-                <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                <span className="ml-2 shrink-0 font-mono text-xs text-muted-foreground">
+                <span className="min-w-0 flex-1">{item.label}</span>
+                <span className="shrink-0 font-mono text-xs text-muted-foreground">
                   {tokenMarkup(item.key)}
                 </span>
               </DropdownMenuItem>

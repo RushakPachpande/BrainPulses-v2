@@ -25,4 +25,4 @@ For a single app, `npm run dev` starts its dev server. For token handoff regener
 
 ## Change ownership
 
-Each frontend owns its own component and CSS runtime. Theme changes in one app do not automatically propagate to the other. If cross-app consistency is desired, coordinate intentionally rather than relying on an implicit root dependency. Do not delete the Admin app's `/settings/design-system` React route—it is an application screen, not a repository-level folder.
+Each frontend owns its own component and CSS runtime. Theme changes in one app do not automatically propagate to the other. If cross-app consistency is desired, coordinate intentionally rather than relying on an implicit root dependency. The token docs under `admin/docs/design-system/` and `participant/docs/design-system/` are reference material, not an admin screen.

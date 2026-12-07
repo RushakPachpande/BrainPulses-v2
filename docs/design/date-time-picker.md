@@ -11,7 +11,7 @@ Use the provided calendar + vertically scrollable **Hour**, **Minute**, and **AM
 
 Both apps expose the same component API, but **neither app depends on the other**. Each DateTimePicker can be changed independently. The old `design:picker:sync` script was removed together with the repository-root `design-system/` directory. To intentionally keep behavior aligned, apply equivalent updates to each app's local component.
 
-**Interactive specimen:** Admin → Settings → Design System → Date & time picker. The app-local dependency-free previews live in `admin/docs/design-system/preview.html` and `participant/docs/design-system/preview.html`.
+The app-local dependency-free previews live in `admin/docs/design-system/preview.html` and `participant/docs/design-system/preview.html`.
 
 **Popup flicker fix:** The event/positioning effect uses `useLayoutEffect` so the portal coordinates are set before first paint, and panel focus uses `{ preventScroll: true }`.
 

@@ -12,12 +12,22 @@ import {
   ListIcon,
   ListOrderedIcon,
 } from 'lucide-react';
+import { ImageSourceDialog } from '@/components/image-source-dialog';
 import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Field, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
 import { VariableInsertMenu } from '@/components/variable-insert-menu';
 import { cn } from '@/lib/utils';
-import { ApiError } from '@/lib/api-client';
 import { showStoredEmailImages } from '@/components/email-body-images';
-import { variableGroupsForFields } from '@/lib/email-variables';
+import { variableGroupsForFields, type ActivityKind } from '@/lib/email-variables';
 import { insertAtCaret } from '@/lib/insert-at-caret';
 import type { FormField } from '@/lib/contest-form';
 import { uploadEmailImage } from '@/services/email-accounts';
@@ -45,19 +55,28 @@ export function EmailBodyEditor({
   value,
   disabled = false,
   fields = [],
+  activityKinds,
   onChange,
 }: {
   id?: string;
   value: string;
   disabled?: boolean;
   fields?: FormField[];
+  activityKinds?: ActivityKind[];
   onChange: (html: string) => void;
 }) {
-  const fileRef = useRef<HTMLInputElement>(null);
   const sourceRef = useRef<HTMLTextAreaElement>(null);
+  const linkSelection = useRef<{ from: number; to: number; text: string } | null>(null);
+  const [linkOpen, setLinkOpen] = useState(false);
+  const [linkHref, setLinkHref] = useState('https://');
+  const [linkText, setLinkText] = useState('');
+  const [imageOpen, setImageOpen] = useState(false);
   const [forceSource, setForceSource] = useState(() => looksLikeDesignedHtml(value));
   const designed = forceSource || looksLikeDesignedHtml(value);
-  const groups = useMemo(() => variableGroupsForFields(fields), [fields]);
+  const groups = useMemo(
+    () => variableGroupsForFields(fields, activityKinds),
+    [activityKinds, fields],
+  );
 
   const editor = useEditor({
     extensions: [
@@ -101,6 +120,60 @@ export function EmailBodyEditor({
   useEffect(() => {
     if (looksLikeDesignedHtml(value)) setForceSource(true);
   }, [value]);
+
+  function openLinkDialog() {
+    if (!editor) return;
+    const { from, to } = editor.state.selection;
+    const text = editor.state.doc.textBetween(from, to, ' ');
+    linkSelection.current = { from, to, text };
+    setLinkHref((editor.getAttributes('link').href as string | undefined) || 'https://');
+    setLinkText(text);
+    setLinkOpen(true);
+  }
+
+  function applyLink() {
+    if (!editor) return;
+    const href = linkHref.trim();
+    if (!href) return;
+    const saved = linkSelection.current;
+    const label = linkText.trim();
+    if (saved && saved.from !== saved.to && (!label || label === saved.text)) {
+      editor
+        .chain()
+        .focus()
+        .setTextSelection({ from: saved.from, to: saved.to })
+        .extendMarkRange('link')
+        .setLink({ href })
+        .run();
+    } else {
+      const from = saved?.from ?? editor.state.selection.from;
+      const to = saved?.to ?? editor.state.selection.to;
+      editor
+        .chain()
+        .focus()
+        .setTextSelection({ from, to })
+        .insertContent({
+          type: 'text',
+          text: label || href,
+          marks: [{ type: 'link', attrs: { href } }],
+        })
+        .run();
+    }
+    setLinkOpen(false);
+  }
+
+  function insertImage(fileId: string, name: string) {
+    if (!editor) return;
+    editor
+      .chain()
+      .focus()
+      .insertContent({
+        type: 'image',
+        attrs: { 'data-file-id': fileId, alt: name, src: '' },
+      })
+      .run();
+    showStoredEmailImages(editor.view.dom);
+  }
 
   function insertVariable(token: string) {
     if (designed) {
@@ -167,13 +240,7 @@ export function EmailBodyEditor({
               variant="ghost"
               aria-label="Insert link"
               disabled={disabled || !editor}
-              onClick={() => {
-                if (!editor) return;
-                const previous = editor.getAttributes('link').href as string | undefined;
-                const href = window.prompt('Link address', previous ?? 'https://');
-                if (!href) return;
-                editor.chain().focus().extendMarkRange('link').setLink({ href }).run();
-              }}
+              onClick={openLinkDialog}
             >
               <LinkIcon />
             </Button>
@@ -183,38 +250,10 @@ export function EmailBodyEditor({
               variant="ghost"
               aria-label="Insert image"
               disabled={disabled || !editor}
-              onClick={() => fileRef.current?.click()}
+              onClick={() => setImageOpen(true)}
             >
               <ImageIcon />
             </Button>
-            <input
-              ref={fileRef}
-              type="file"
-              accept="image/png,image/jpeg,image/webp,image/gif"
-              className="sr-only"
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                event.target.value = '';
-                if (!file || !editor) return;
-                void uploadEmailImage(file)
-                  .then((fileId) => {
-                    editor
-                      .chain()
-                      .focus()
-                      .insertContent({
-                        type: 'image',
-                        attrs: { 'data-file-id': fileId, alt: file.name, src: '' },
-                      })
-                      .run();
-                    showStoredEmailImages(editor.view.dom);
-                  })
-                  .catch((err: unknown) => {
-                    window.alert(
-                      err instanceof ApiError ? err.message : 'Could not upload the image.',
-                    );
-                  });
-              }}
-            />
           </>
         ) : null}
         <VariableInsertMenu groups={groups} disabled={disabled} onInsert={insertVariable} />
@@ -246,6 +285,48 @@ export function EmailBodyEditor({
       ) : editor ? (
         <EditorContent editor={editor} className={cn(disabled && 'opacity-60')} />
       ) : null}
+      <Dialog open={linkOpen} onOpenChange={setLinkOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Insert link</DialogTitle>
+            <DialogDescription>
+              Add the address. If nothing is selected, the link text is inserted as well.
+            </DialogDescription>
+          </DialogHeader>
+          <Field>
+            <FieldLabel htmlFor="email-link-address">Address</FieldLabel>
+            <Input
+              id="email-link-address"
+              type="url"
+              value={linkHref}
+              onChange={(event) => setLinkHref(event.target.value)}
+            />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="email-link-text">Link text</FieldLabel>
+            <Input
+              id="email-link-text"
+              value={linkText}
+              onChange={(event) => setLinkText(event.target.value)}
+            />
+          </Field>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setLinkOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="button" disabled={!linkHref.trim()} onClick={applyLink}>
+              Insert link
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <ImageSourceDialog
+        open={imageOpen}
+        onOpenChange={setImageOpen}
+        accept="image/png,image/jpeg,image/webp,image/gif"
+        upload={uploadEmailImage}
+        onPicked={insertImage}
+      />
     </div>
   );
 }

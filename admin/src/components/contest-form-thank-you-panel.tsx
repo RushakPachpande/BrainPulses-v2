@@ -1,14 +1,13 @@
 import { useState } from 'react';
 import { ImageIcon, LockIcon } from 'lucide-react';
-import { toast } from 'sonner';
 import { AuthImage } from '@/components/auth-image';
+import { ImageSourceDialog } from '@/components/image-source-dialog';
 import { RichTextEditor } from '@/components/rich-text-editor';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
-import { ApiError } from '@/lib/api-client';
 import type { ThankYouDraft, ThankYouKind } from '@/lib/contest-form';
 import { uploadCatalogImage } from '@/services';
 
@@ -27,20 +26,7 @@ export function ContestFormThankYouPanel({
   issues: Record<string, string>;
   onChange: (patch: Partial<ThankYouDraft>) => void;
 }) {
-  const [uploading, setUploading] = useState(false);
-
-  async function onImage(file: File | null) {
-    if (!file) return;
-    setUploading(true);
-    try {
-      const fileId = await uploadCatalogImage(file);
-      onChange({ thankYouImageFileId: fileId });
-    } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : 'Could not upload that image.');
-    } finally {
-      setUploading(false);
-    }
-  }
+  const [imageOpen, setImageOpen] = useState(false);
 
   return (
     <div className="flex flex-col gap-4">
@@ -130,15 +116,22 @@ export function ContestFormThankYouPanel({
               <ImageIcon aria-hidden />
             </div>
           )}
-          <Input
+          <Button
             id="thank-you-image"
+            type="button"
+            variant="outline"
             className="mt-2"
-            type="file"
+            onClick={() => setImageOpen(true)}
+          >
+            {value.thankYouImageFileId ? 'Replace image' : 'Choose image'}
+          </Button>
+          <ImageSourceDialog
+            open={imageOpen}
+            onOpenChange={setImageOpen}
             accept="image/png,image/jpeg,image/webp"
-            disabled={uploading}
-            onChange={(event) => void onImage(event.target.files?.[0] ?? null)}
+            upload={uploadCatalogImage}
+            onPicked={(fileId) => onChange({ thankYouImageFileId: fileId })}
           />
-          {uploading ? <p className="mt-1 text-sm text-muted-foreground">Uploading…</p> : null}
           {issues.thankYouImageFileId ? (
             <p className="mt-1 text-sm text-destructive" role="alert">
               {issues.thankYouImageFileId}

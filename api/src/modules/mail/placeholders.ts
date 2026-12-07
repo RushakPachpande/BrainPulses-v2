@@ -11,10 +11,24 @@ export const SYSTEM_PLACEHOLDERS = [
   'login_link',
   'quiz_link',
   'quiz_names',
+  'assessment_names',
   'form_name',
   'contest_name',
   'sponsor_name',
+  'sponsor_image',
+  'contest_image',
+  'quiz_image',
+  'assessment_image',
 ] as const;
+
+export const IMAGE_PLACEHOLDERS = [
+  'sponsor_image',
+  'contest_image',
+  'quiz_image',
+  'assessment_image',
+] as const;
+
+export type ImagePlaceholder = (typeof IMAGE_PLACEHOLDERS)[number];
 
 export type SystemPlaceholder = (typeof SYSTEM_PLACEHOLDERS)[number];
 
@@ -83,10 +97,7 @@ export function fillPlaceholders(
   return template.replace(DOUBLE_RE, replace).replace(SINGLE_RE, replace);
 }
 
-export function formatAnswerValue(
-  field: FormField,
-  value: AnswerValue | undefined,
-): string {
+export function formatAnswerValue(field: FormField, value: AnswerValue | undefined): string {
   if (value == null) return '';
   if (typeof value === 'boolean') return value ? 'Yes' : 'No';
   if (Array.isArray(value)) {
@@ -124,10 +135,95 @@ export const SAMPLE_PLACEHOLDERS: Record<SystemPlaceholder, string> = {
   login_link: 'https://example.com/login',
   quiz_link: 'https://example.com/quizzes',
   quiz_names: 'Launch Quiz, English',
+  assessment_names: 'Grade 6 Science',
   form_name: 'Launch Cup',
   contest_name: 'Launch Cup',
   sponsor_name: 'NextGenInnov8',
+  sponsor_image: '',
+  contest_image: '',
+  quiz_image: '',
+  assessment_image: '',
 };
+
+const FILE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export type EmailImage = { fileId: string; alt: string };
+
+export type EmailImageTokens = Record<ImagePlaceholder, EmailImage[]>;
+
+export function emailImageTag(image: EmailImage): string {
+  if (!FILE_ID.test(image.fileId)) return '';
+  const alt = image.alt.replace(/["<>]/g, '');
+  return `<img data-file-id="${image.fileId}" alt="${alt}">`;
+}
+
+/** Trusted image markup. Run this before fillPlaceholders so the tags are not escaped. */
+export function applyImagePlaceholders(html: string, tokens: Partial<EmailImageTokens>): string {
+  const pattern = new RegExp(
+    `\\{\\{(${IMAGE_PLACEHOLDERS.join('|')})\\}\\}|\\{(${IMAGE_PLACEHOLDERS.join('|')})\\}`,
+    'g',
+  );
+  return html.replace(pattern, (_whole, double: string | undefined, single: string | undefined) => {
+    const key = (double || single) as ImagePlaceholder;
+    return (tokens[key] ?? []).map(emailImageTag).join('');
+  });
+}
+
+export function activityNameLists(activities: { name: string; kind: 'quiz' | 'assessment' }[]): {
+  quiz_names: string;
+  assessment_names: string;
+} {
+  const join = (kind: 'quiz' | 'assessment') =>
+    activities
+      .filter((activity) => activity.kind === kind)
+      .map((activity) => activity.name)
+      .join(', ');
+  return { quiz_names: join('quiz'), assessment_names: join('assessment') };
+}
+
+export function imageTokensFor(input: {
+  sponsorName: string;
+  sponsorImageFileId: string | null;
+  contestName: string;
+  contestImageFileId: string | null;
+  activities: { name: string; kind: 'quiz' | 'assessment'; imageFileId: string | null }[];
+}): EmailImageTokens {
+  const pictures = (kind: 'quiz' | 'assessment') =>
+    input.activities
+      .filter((activity) => activity.kind === kind && activity.imageFileId)
+      .map((activity) => ({ fileId: activity.imageFileId as string, alt: activity.name }));
+  return {
+    sponsor_image: input.sponsorImageFileId
+      ? [{ fileId: input.sponsorImageFileId, alt: input.sponsorName || 'Sponsor' }]
+      : [],
+    contest_image: input.contestImageFileId
+      ? [{ fileId: input.contestImageFileId, alt: input.contestName || 'Contest' }]
+      : [],
+    quiz_image: pictures('quiz'),
+    assessment_image: pictures('assessment'),
+  };
+}
+
+/**
+ * Contact tokens come only from fields this form asks for.
+ * A missing field stays empty instead of borrowing the participant profile.
+ */
+export function formContactValues(
+  fields: FormField[],
+  answers: Record<string, AnswerValue>,
+): PlaceholderValues {
+  const answerValues = valuesFromAnswers(fields, answers);
+  const present = new Set(answerFieldKeys(fields));
+  const read = (key: string) => (present.has(key) ? (answerValues[key] ?? '') : '');
+  return {
+    ...answerValues,
+    name: [read('first_name'), read('last_name')].filter(Boolean).join(' '),
+    first_name: read('first_name'),
+    last_name: read('last_name'),
+    email: read('email'),
+    mobile: read('mobile'),
+  };
+}
 
 /** Legacy export used by older call sites / tests. */
 export const EMAIL_PLACEHOLDERS = SYSTEM_PLACEHOLDERS;

@@ -45,6 +45,7 @@ import { useOrgId } from '@/hooks/use-org-id';
 import { adminQueryKeys } from '@/lib/query-keys';
 import { cn } from '@/lib/utils';
 import { listEmailAccounts } from '@/services/email-accounts';
+import { activityKindsForForm, type ActivityKind } from '@/lib/email-variables';
 
 const DEFAULT_ACCOUNT = '__default__';
 
@@ -78,6 +79,13 @@ export function ContestFormRules({
   onBackToFields: () => void;
 }) {
   const choiceFields = fields.filter((field) => !field.deleted && isChoiceType(field.type));
+  const activityKinds = activityKindsForForm({
+    assignmentMode: value.assignmentMode,
+    quizzes: value.quizzes,
+    rules: value.rules,
+    fallbackActivityIds: value.fallbackActivityIds,
+    catalog: activities,
+  });
 
   return (
     <>
@@ -196,6 +204,8 @@ export function ContestFormRules({
                       rule={rule}
                       index={index}
                       fields={choiceFields}
+                      formFields={fields}
+                      activityKinds={activityKinds}
                       activities={activities}
                       closesAt={closesAt}
                       issue={issues[`rule:${rule.id}`]}
@@ -398,6 +408,8 @@ function RuleRow({
   rule,
   index,
   fields,
+  formFields,
+  activityKinds,
   activities,
   closesAt,
   issue,
@@ -408,6 +420,8 @@ function RuleRow({
   rule: AssignmentRule;
   index: number;
   fields: FormField[];
+  formFields: FormField[];
+  activityKinds: ActivityKind[];
   activities: ContestFormQuiz[];
   closesAt: string | null;
   issue?: string;
@@ -645,7 +659,8 @@ function RuleRow({
             />
             <EmailBodyEditor
               value={rule.email.body ?? ''}
-              fields={fields}
+              fields={formFields}
+              activityKinds={activityKinds}
               onChange={(html) => onChange({ ...rule, email: { ...rule.email!, body: html } })}
             />
           </div>

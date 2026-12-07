@@ -47,7 +47,15 @@ const formInclude = {
   quizzes: {
     include: {
       activity: {
-        select: { id: true, name: true, kind: true, status: true, startsAt: true, endsAt: true },
+        select: {
+          id: true,
+          name: true,
+          kind: true,
+          status: true,
+          startsAt: true,
+          endsAt: true,
+          imageFileId: true,
+        },
       },
     },
   },
@@ -96,6 +104,7 @@ function mapQuiz(
     status: FlowStatus;
     startsAt: Date | null;
     endsAt: Date | null;
+    imageFileId?: string | null;
   },
   now: Date,
 ) {
@@ -103,6 +112,7 @@ function mapQuiz(
     id: activity.id,
     name: activity.name,
     kind: activity.kind,
+    imageFileId: activity.imageFileId ?? null,
     startsAt: activity.startsAt,
     endsAt: activity.endsAt,
     availability: quizAvailability(
@@ -272,7 +282,11 @@ async function replaceQuizzes(
   return remove;
 }
 
-function dataFromInput(input: SaveFormInput, status: 'draft' | 'saved', allowedExtra: readonly string[] = []) {
+function dataFromInput(
+  input: SaveFormInput,
+  status: 'draft' | 'saved',
+  allowedExtra: readonly string[] = [],
+) {
   return {
     ...(input.sponsorId !== undefined ? { sponsorId: input.sponsorId } : {}),
     ...(input.contestId !== undefined ? { contestId: input.contestId } : {}),
@@ -637,11 +651,9 @@ export async function updateForm(
   const changeContest = input.changeContest === true;
   const nextSponsorId = input.sponsorId !== undefined ? input.sponsorId : existing.sponsorId;
   const nextContestId = input.contestId !== undefined ? input.contestId : existing.contestId;
-  const idsDiffer =
-    nextSponsorId !== existing.sponsorId || nextContestId !== existing.contestId;
+  const idsDiffer = nextSponsorId !== existing.sponsorId || nextContestId !== existing.contestId;
   // Drafts may change freely. Saved forms need an explicit changeContest flag.
-  const contestChanging =
-    idsDiffer && (existing.status !== 'saved' || changeContest);
+  const contestChanging = idsDiffer && (existing.status !== 'saved' || changeContest);
   if (idsDiffer && existing.status === 'saved' && !changeContest) {
     // Ignore attempted id changes on published forms unless the admin confirmed.
   }
