@@ -71,7 +71,7 @@ const IRREVERSIBLE: Record<string, string> = {
   'activity.delete': 'Deleting an activity also removes rounds, attempts, and results.',
   'activity.round_delete': 'Deleting a round also removes its questions and attempts.',
   'user.delete': 'Deleting a user also removes memberships and related access.',
-  'user.invite': 'Inviting a user creates both an account and a membership.',
+  'user.invite': 'Adding a user creates both an account and a membership.',
   'contest_form.delete': 'Deleting a registration form also removes its submissions.',
   'attempt.delete': 'Deleting an attempt also removes answers and results.',
   'attempt.disqualify': 'Disqualification can update several attempt rows.',

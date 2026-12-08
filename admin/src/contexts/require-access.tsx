@@ -6,11 +6,13 @@ import {
   canEditKind,
   canManageUsersOrSettings,
   canMutateOrg,
+  canViewKind,
   isSuperAdmin,
   type ActivityKind,
 } from '@/lib/access';
 
 export type AccessGate =
+  | { type: 'viewKind'; kind: ActivityKind }
   | { type: 'editKind'; kind: ActivityKind }
   | { type: 'mutateOrg' }
   | { type: 'manageUsersOrSettings' }
@@ -18,6 +20,8 @@ export type AccessGate =
 
 function allowed(membership: Parameters<typeof canEditKind>[0], gate: AccessGate): boolean {
   switch (gate.type) {
+    case 'viewKind':
+      return canViewKind(membership, gate.kind);
     case 'editKind':
       return canEditKind(membership, gate.kind);
     case 'mutateOrg':
@@ -30,6 +34,7 @@ function allowed(membership: Parameters<typeof canEditKind>[0], gate: AccessGate
 }
 
 function fallbackPath(gate: AccessGate, pathname: string): string {
+  if (gate.type === 'viewKind') return '/dashboard';
   if (gate.type === 'editKind') {
     if (pathname.includes('/banks')) return `/${gate.kind}s/banks`;
     if (pathname.includes('/registrations')) return `/${gate.kind}s/registrations`;

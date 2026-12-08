@@ -38,7 +38,7 @@ import {
 } from '@/components/ui/sidebar';
 import { PageHeaderProvider } from '@/contexts/page-header';
 import { usePageHeader } from '@/contexts/use-page-header';
-import { navForRole, type NavChildItem, type NavGroupItem } from '@/lib/staff-nav';
+import { navForMembership, type NavChildItem, type NavGroupItem } from '@/lib/staff-nav';
 import { resolvePageMeta } from '@/routes/meta';
 
 /** Prefer the longest matching sibling so `/quizzes/new` does not light up “All Quizzes”. */
@@ -342,7 +342,8 @@ export function AdminLayout() {
   const meta = resolvePageMeta(pathname);
   const crumbs = meta.crumb.split(' / ');
   const userName = auth.status === 'authenticated' ? auth.user.name : 'Admin';
-  const role = auth.status === 'authenticated' ? auth.membership.role : null;
+  const membership = auth.status === 'authenticated' ? auth.membership : null;
+  const role = membership?.role ?? null;
   const userRole =
     role === 'super_admin'
       ? 'Super Admin'
@@ -351,7 +352,7 @@ export function AdminLayout() {
         : role === 'admin'
           ? 'Admin'
           : 'Administrator';
-  const items = navForRole(role ?? 'admin');
+  const items = navForMembership(membership);
   const userInitials = userName
     .split(' ')
     .map((part) => part[0])

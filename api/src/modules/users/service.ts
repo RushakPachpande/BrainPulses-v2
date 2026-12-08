@@ -108,7 +108,7 @@ export async function inviteUser(
   input: z.infer<typeof inviteUserSchema>,
 ) {
   if (input.role === 'super_admin' && actorRole !== 'super_admin') {
-    throw forbidden('Only a super admin can invite another super admin.');
+    throw forbidden('Only a super admin can add another super admin.');
   }
 
   const email = input.email.toLowerCase();
@@ -118,7 +118,7 @@ export async function inviteUser(
       where: { userId: user.id, role: 'audit_admin' },
       select: { id: true },
     });
-    if (hidden) throw conflict('That email cannot be invited.');
+    if (hidden) throw conflict('That email cannot be added.');
   }
 
   if (!user) {

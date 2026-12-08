@@ -67,6 +67,7 @@ export function ContestFormRules({
   issues,
   onChange,
   onBackToFields,
+  kinds = ['quiz', 'assessment'],
 }: {
   value: AssignmentValue;
   fields: FormField[];
@@ -77,6 +78,7 @@ export function ContestFormRules({
   issues: Record<string, string>;
   onChange: (patch: Partial<AssignmentValue>) => void;
   onBackToFields: () => void;
+  kinds?: readonly ('quiz' | 'assessment')[];
 }) {
   const choiceFields = fields.filter((field) => !field.deleted && isChoiceType(field.type));
   const activityKinds = activityKindsForForm({
@@ -131,6 +133,7 @@ export function ContestFormRules({
       {value.assignmentMode === 'all' ? (
         <DefaultAssignment
           activities={activities}
+          kinds={kinds}
           selected={value.quizzes}
           closesAt={closesAt}
           onChange={(quizzes) => onChange({ quizzes })}
@@ -311,11 +314,13 @@ function ModeCard({
 
 function DefaultAssignment({
   activities,
+  kinds,
   selected,
   closesAt,
   onChange,
 }: {
   activities: ContestFormQuiz[];
+  kinds: readonly ('quiz' | 'assessment')[];
   selected: ContestFormQuiz[];
   closesAt: string | null;
   onChange: (next: ContestFormQuiz[]) => void;
@@ -391,8 +396,8 @@ function DefaultAssignment({
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
-        {group('quiz', 'Quizzes')}
-        {group('assessment', 'Assessments')}
+        {kinds.includes('quiz') ? group('quiz', 'Quizzes') : null}
+        {kinds.includes('assessment') ? group('assessment', 'Assessments') : null}
         {selected.length === 0 ? (
           <Note tone="muted">
             No activity yet. You can still share the link. People who register get their

@@ -241,12 +241,20 @@ export function mapDashboardFromApi(summary: {
   charts: { title: string; values: number[]; labels?: string[]; scaleMax?: number }[];
   activity: { id?: string; text: string; at: string | Date }[];
 }): DashboardData {
-  const chartColors = ['var(--primary)', '#7c3aed', '#16a34a'] as const;
-  const chartCaptions = [
-    'Registrations over recent months.',
-    'Average assessment score.',
-    'Average quiz score.',
-  ];
+  const chartStyle: Record<string, { color: string; caption: string }> = {
+    'Registrations (monthly)': {
+      color: 'var(--primary)',
+      caption: 'Registrations over recent months.',
+    },
+    'Assessment performance (avg %)': {
+      color: '#7c3aed',
+      caption: 'Average assessment score.',
+    },
+    'Quiz performance (avg %)': {
+      color: '#16a34a',
+      caption: 'Average quiz score.',
+    },
+  };
   return {
     kpis: summary.kpis.map((kpi, index) => [
       kpi.label,
@@ -254,7 +262,7 @@ export function mapDashboardFromApi(summary: {
       '',
       index,
     ]) as DashboardData['kpis'],
-    charts: summary.charts.map((chart, index) => {
+    charts: summary.charts.map((chart) => {
       const values = chart.values.length ? chart.values : [0];
       const labels =
         chart.labels && chart.labels.length === values.length ? [...chart.labels] : undefined;
@@ -263,8 +271,8 @@ export function mapDashboardFromApi(summary: {
         values,
         ...(labels ? { labels } : {}),
         ...(chart.scaleMax != null ? { scaleMax: chart.scaleMax } : {}),
-        color: chartColors[index] ?? 'var(--primary)',
-        caption: chartCaptions[index] ?? '',
+        color: chartStyle[chart.title]?.color ?? 'var(--primary)',
+        caption: chartStyle[chart.title]?.caption ?? '',
       };
     }),
     activity: summary.activity.map((item, index) => [

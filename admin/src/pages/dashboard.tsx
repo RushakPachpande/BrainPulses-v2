@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/contexts/auth-context';
 import { useOrgId } from '@/hooks/use-org-id';
-import { canEditKind, canManageUsersOrSettings, canMutateOrg } from '@/lib/access';
+import { canEditKind, canManageUsersOrSettings, canMutateOrg, canViewKind } from '@/lib/access';
 import { adminQueryKeys } from '@/lib/query-keys';
 import { getDashboard } from '@/services';
 
@@ -24,6 +24,8 @@ export function DashboardPage() {
 
   const showAssessment = canEditKind(membership, 'assessment');
   const showQuiz = canEditKind(membership, 'quiz');
+  const seeAssessment = canViewKind(membership, 'assessment');
+  const seeQuiz = canViewKind(membership, 'quiz');
   const showParticipants = canMutateOrg(membership);
   const showUsers = canManageUsersOrSettings(membership);
   const hasQuickActions = showAssessment || showQuiz || showParticipants || showUsers;
@@ -32,11 +34,30 @@ export function DashboardPage() {
     return <DashboardSkeleton />;
   }
 
+  const kpis = data.kpis.filter(([label]) => {
+    if (label === 'Active Quizzes' && !seeQuiz) return false;
+    if (label === 'Active Assessments' && !seeAssessment) return false;
+    return true;
+  });
+  const charts = data.charts.filter((chart) => {
+    if (chart.title.startsWith('Quiz') && !seeQuiz) return false;
+    if (chart.title.startsWith('Assessment') && !seeAssessment) return false;
+    return true;
+  });
+  const activity = data.activity.filter(([, text]) => {
+    const lower = text.toLowerCase();
+    if (!seeQuiz && lower.includes('quiz')) return false;
+    if (!seeAssessment && (lower.includes('assessment') || lower.includes('round results'))) {
+      return false;
+    }
+    return true;
+  });
+
   return (
     <div className="flex flex-col gap-4">
-      <KpiGrid items={data.kpis} />
+      <KpiGrid items={kpis} />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        {data.charts.map((chart) => (
+        {charts.map((chart) => (
           <BarChartCard key={chart.title} {...chart} />
         ))}
       </div>
@@ -47,7 +68,7 @@ export function DashboardPage() {
           </CardHeader>
           <CardContent>
             <ul className="flex flex-col gap-3">
-              {data.activity.map(([id, text, time]) => (
+              {activity.map(([id, text, time]) => (
                 <li
                   key={id}
                   className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4"

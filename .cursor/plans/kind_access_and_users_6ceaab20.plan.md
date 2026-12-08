@@ -4,16 +4,16 @@ overview: Hide quiz or assessment surfaces when that access is none, keep regist
 todos:
   - id: kind-gates
     content: Add canViewKind and canEditForm; hide nav, routes, and dashboard for a kind set to none
-    status: pending
+    status: completed
   - id: forms
     content: View-only registration forms that include a kind the user cannot edit; filter wizard activities; enforce on the API
-    status: pending
+    status: completed
   - id: add-user-copy
     content: Replace remaining Invite User copy with Add User
-    status: pending
+    status: completed
   - id: super-admin-test
     content: Lock existing super-admin list and create rules with an API test
-    status: pending
+    status: completed
 isProject: false
 ---
 

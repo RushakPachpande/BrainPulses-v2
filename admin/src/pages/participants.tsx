@@ -24,7 +24,7 @@ import { useAuth } from '@/contexts/auth-context';
 import { PageHeaderActions } from '@/contexts/page-header';
 import { useContainerNarrow } from '@/hooks/use-container-narrow';
 import { useOrgId } from '@/hooks/use-org-id';
-import { canMutateOrg } from '@/lib/access';
+import { canEditForm, canMutateOrg, canViewKind } from '@/lib/access';
 import { ApiError } from '@/lib/api-client';
 import { registrationUrl, type ContestFormRecord } from '@/lib/contest-form';
 import { selectionMatches } from '@/lib/multi-select';
@@ -78,6 +78,8 @@ export function ParticipantsPage() {
   const { narrow, ref } = useContainerNarrow();
   const membership = auth.status === 'authenticated' ? auth.membership : null;
   const canMutate = canMutateOrg(membership);
+  const seeQuiz = canViewKind(membership, 'quiz');
+  const seeAssessment = canViewKind(membership, 'assessment');
   const isSuperAdmin = membership?.role === 'super_admin';
   const [createOpen, setCreateOpen] = useState(false);
   const [highlight, setHighlight] = useState('');
@@ -174,6 +176,11 @@ export function ParticipantsPage() {
     ],
     [highlight],
   );
+  const columns = formColumns.filter((column) => {
+    if (column.key === 'quizCount' && !seeQuiz) return false;
+    if (column.key === 'assessmentCount' && !seeAssessment) return false;
+    return true;
+  });
 
   const filters: ToolbarFilter[] = [
     {
@@ -305,7 +312,7 @@ export function ParticipantsPage() {
             <>
               {narrow ? (
                 <RecordSortSelect
-                  columns={formColumns}
+                  columns={columns}
                   activeKey={sortKey}
                   direction={sortDir}
                   onSort={(key) => toggleSort(key as FormSortKey)}
@@ -337,7 +344,7 @@ export function ParticipantsPage() {
               caption="Registration forms"
               rows={pageRows}
               getRowId={(form) => form.id}
-              columns={formColumns}
+              columns={columns}
               narrow={narrow}
               empty="No registration forms match the current filters."
               sort={{
@@ -345,44 +352,47 @@ export function ParticipantsPage() {
                 direction: sortDir,
                 onSort: (key) => toggleSort(key as FormSortKey),
               }}
-              renderActions={(form) => (
-                <RowActions
-                  presentation={narrow ? 'buttons' : 'menu'}
-                  extra={[
-                    ...(form.link
-                      ? [
-                          {
-                            label: 'Copy link',
-                            icon: CopyIcon,
-                            place: 'before' as const,
-                            onClick: () => {
-                              void navigator.clipboard.writeText(form.link);
-                              toast.success('Link copied');
+              renderActions={(form) => {
+                const canEdit = canEditForm(membership, form);
+                return (
+                  <RowActions
+                    presentation={narrow ? 'buttons' : 'menu'}
+                    extra={[
+                      ...(form.link
+                        ? [
+                            {
+                              label: 'Copy link',
+                              icon: CopyIcon,
+                              place: 'before' as const,
+                              onClick: () => {
+                                void navigator.clipboard.writeText(form.link);
+                                toast.success('Link copied');
+                              },
                             },
-                          },
-                        ]
-                      : []),
-                    ...(canMutate &&
-                    form.quizCount + form.assessmentCount === 0 &&
-                    form.status === 'saved'
-                      ? [
-                          {
-                            label: 'Assign activity',
-                            icon: PlusIcon,
-                            onClick: () => navigate(`/participants/forms/${form.id}/edit?step=2`),
-                          },
-                        ]
-                      : []),
-                  ]}
-                  view={{ to: `/participants/forms/${form.id}` }}
-                  edit={canMutate ? { to: `/participants/forms/${form.id}/edit` } : undefined}
-                  remove={
-                    isSuperAdmin
-                      ? { label: 'Delete', onClick: () => void onDeleteForm(form) }
-                      : undefined
-                  }
-                />
-              )}
+                          ]
+                        : []),
+                      ...(canEdit &&
+                      form.quizCount + form.assessmentCount === 0 &&
+                      form.status === 'saved'
+                        ? [
+                            {
+                              label: 'Assign activity',
+                              icon: PlusIcon,
+                              onClick: () => navigate(`/participants/forms/${form.id}/edit?step=2`),
+                            },
+                          ]
+                        : []),
+                    ]}
+                    view={{ to: `/participants/forms/${form.id}` }}
+                    edit={canEdit ? { to: `/participants/forms/${form.id}/edit` } : undefined}
+                    remove={
+                      isSuperAdmin
+                        ? { label: 'Delete', onClick: () => void onDeleteForm(form) }
+                        : undefined
+                    }
+                  />
+                );
+              }}
               onRowOpen={(form) => navigate(`/participants/forms/${form.id}`)}
             />
             <div className="flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">

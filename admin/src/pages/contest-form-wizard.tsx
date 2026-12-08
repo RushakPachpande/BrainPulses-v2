@@ -28,6 +28,8 @@ import { ContestFormSummary } from '@/components/contest-form-summary';
 import { ListPageSkeleton } from '@/components/loading-skeletons';
 import { ToggleRow } from '@/components/toggle-row';
 import { useConfirm } from '@/components/use-confirm';
+import { useAuth } from '@/contexts/auth-context';
+import { canEditForm, canEditKind } from '@/lib/access';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import {
@@ -115,6 +117,8 @@ export function ContestFormWizardPage({ mode }: { mode: 'create' | 'edit' }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const confirm = useConfirm();
+  const auth = useAuth();
+  const membership = auth.status === 'authenticated' ? auth.membership : null;
   const orgId = useOrgId();
   const [step, setStep] = useState<Step>(params.get('step') === '2' ? 2 : 1);
   const [draft, setDraft] = useState<Draft>(() => ({
@@ -157,6 +161,25 @@ export function ContestFormWizardPage({ mode }: { mode: 'create' | 'edit' }) {
     enabled: Boolean(draft.contestId),
   });
   const activities = activitiesQuery.data ?? [];
+  const editableKinds = (['quiz', 'assessment'] as const).filter((kind) =>
+    canEditKind(membership, kind),
+  );
+  const pickerActivities = activities.filter((item) =>
+    item.kind === 'assessment'
+      ? editableKinds.includes('assessment')
+      : editableKinds.includes('quiz'),
+  );
+
+  useEffect(() => {
+    if (!editing || !existing.data) return;
+    const quizCount = existing.data.quizzes.filter((item) => item.kind !== 'assessment').length;
+    const assessmentCount = existing.data.quizzes.filter(
+      (item) => item.kind === 'assessment',
+    ).length;
+    if (!canEditForm(membership, { quizCount, assessmentCount })) {
+      navigate(`/participants/forms/${formId}`, { replace: true });
+    }
+  }, [editing, existing.data, membership, navigate, formId]);
 
   useEffect(() => {
     if (!existing.data) return;
@@ -708,15 +731,16 @@ export function ContestFormWizardPage({ mode }: { mode: 'create' | 'edit' }) {
             <CardContent>
               <p className="text-lg font-semibold">{contestName || 'No contest chosen'}</p>
               <p className="text-sm text-muted-foreground">
-                Sponsor: {sponsorName || '—'} · {activities.length} quizzes and assessments in this
-                contest
+                Sponsor: {sponsorName || '—'} · {pickerActivities.length} activities you can assign
+                in this contest
               </p>
             </CardContent>
           </Card>
           <ContestFormRules
             value={draft}
             fields={draft.fields}
-            activities={activities}
+            activities={pickerActivities}
+            kinds={editableKinds}
             closesAt={draft.closesAt}
             registrationCount={draft.registrationCount}
             live={published}
@@ -827,7 +851,7 @@ export function ContestFormWizardPage({ mode }: { mode: 'create' | 'edit' }) {
                 form={draft}
                 sponsorName={sponsorName}
                 contestName={contestName}
-                activities={activities}
+                activities={pickerActivities}
                 onEdit={justPublished ? undefined : (target) => setStep(target)}
               />
             </Card>

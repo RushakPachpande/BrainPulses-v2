@@ -44,6 +44,14 @@ function meets(
   return accessRank[level] >= accessRank[min];
 }
 
+/** Rank ≥ view for the given kind (lists, reports, and the sidebar group). */
+export function canViewKind(
+  membership: AuthMembership | null | undefined,
+  kind: ActivityKind,
+): boolean {
+  return meets(membership, accessForKind(membership, kind), 'view');
+}
+
 /** Rank ≥ edit for the given kind (create/update activities, banks, registrations). */
 export function canEditKind(
   membership: AuthMembership | null | undefined,
@@ -65,7 +73,21 @@ export function canMutateOrg(membership: AuthMembership | null | undefined): boo
   return meets(membership, maxOrgAccess(membership), 'edit');
 }
 
-/** Invite users / settings patch — max ≥ full (matches API requireOrgAccess('full')). */
+/**
+ * A registration form is editable only when every kind it assigns is edit or full.
+ * An empty form follows the higher of the two levels.
+ */
+export function canEditForm(
+  membership: AuthMembership | null | undefined,
+  counts: { quizCount: number; assessmentCount: number },
+): boolean {
+  if (counts.quizCount > 0 && !canEditKind(membership, 'quiz')) return false;
+  if (counts.assessmentCount > 0 && !canEditKind(membership, 'assessment')) return false;
+  if (counts.quizCount === 0 && counts.assessmentCount === 0) return canMutateOrg(membership);
+  return true;
+}
+
+/** Add users / settings patch — max ≥ full (matches API requireOrgAccess('full')). */
 export function canManageUsersOrSettings(membership: AuthMembership | null | undefined): boolean {
   return meets(membership, maxOrgAccess(membership), 'full');
 }

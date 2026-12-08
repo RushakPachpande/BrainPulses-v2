@@ -1,11 +1,12 @@
 import { randomBytes } from 'node:crypto';
-import type { FlowStatus } from '#prisma';
+import type { AccessLevel, ActivityKind, FlowStatus, MembershipRole } from '#prisma';
 import { writeAudit } from '../../lib/audit.js';
 import { recordStaffAudit } from '../../lib/staff-audit.js';
 import { invalidateDashboard } from '../../lib/cache.js';
 import { badRequest, conflict, notFound } from '../../lib/errors.js';
 import { prisma } from '../../lib/prisma.js';
 import { nextRegistrationId } from '../../lib/registration-id.js';
+import { assertActivityAccess } from '../activities/service.js';
 import { placeOwnedImage } from '../files/place.js';
 import { readInlineImage } from '../files/service.js';
 import type { SaveFormInput } from './schema.js';
@@ -72,6 +73,40 @@ async function loadForm(organizationId: string, id: string) {
   });
   if (!row) throw notFound('Registration form not found.');
   return row;
+}
+
+type FormActor = {
+  role: MembershipRole;
+  assessmentAccess: AccessLevel;
+  quizAccess: AccessLevel;
+};
+
+function editableActivityKinds(actor: FormActor): ActivityKind[] {
+  if (actor.role === 'super_admin') return ['assessment', 'quiz'];
+  const kinds: ActivityKind[] = [];
+  if (actor.assessmentAccess === 'edit' || actor.assessmentAccess === 'full') {
+    kinds.push('assessment');
+  }
+  if (actor.quizAccess === 'edit' || actor.quizAccess === 'full') kinds.push('quiz');
+  return kinds;
+}
+
+async function assertCanEditActivities(
+  organizationId: string,
+  actor: FormActor,
+  activityIds: string[],
+) {
+  if (actor.role === 'super_admin') return;
+  const ids = [...new Set(activityIds.filter(Boolean))];
+  if (ids.length === 0) return;
+  const rows = await prisma.activity.findMany({
+    where: { organizationId, id: { in: ids } },
+    select: { kind: true },
+  });
+  for (const kind of new Set(rows.map((row) => row.kind))) {
+    if (kind !== 'quiz' && kind !== 'assessment') continue;
+    assertActivityAccess(actor.role, actor.assessmentAccess, actor.quizAccess, kind, 'edit');
+  }
 }
 
 function asFields(value: unknown): FormField[] {
@@ -532,8 +567,10 @@ export async function updateFormRegistrant(
   formId: string,
   submissionId: string,
   answers: Record<string, AnswerValue>,
+  actor: FormActor,
 ) {
   const form = await loadForm(organizationId, formId);
+  await assertCanEditActivities(organizationId, actor, formActivityIds(assignmentOf(form)));
   const submission = await prisma.contestFormSubmission.findFirst({
     where: { organizationId, formId, id: submissionId },
     select: { id: true, participantId: true },
@@ -593,17 +630,29 @@ export async function updateFormRegistrant(
   return getFormRegistrant(organizationId, formId, submissionId);
 }
 
-export async function listContestQuizzes(organizationId: string, contestId: string) {
+export async function listContestQuizzes(
+  organizationId: string,
+  contestId: string,
+  actor: FormActor,
+) {
+  const kinds = editableActivityKinds(actor);
+  if (kinds.length === 0) return [];
   const now = new Date();
   const rows = await prisma.activity.findMany({
-    where: { organizationId, contestId, kind: { in: ['quiz', 'assessment'] } },
+    where: { organizationId, contestId, kind: { in: kinds } },
     select: { id: true, name: true, kind: true, status: true, startsAt: true, endsAt: true },
     orderBy: { name: 'asc' },
   });
   return rows.map((row) => mapQuiz(row, now));
 }
 
-export async function createForm(organizationId: string, userId: string, input: SaveFormInput) {
+export async function createForm(
+  organizationId: string,
+  userId: string,
+  input: SaveFormInput,
+  actor: FormActor,
+) {
+  await assertCanEditActivities(organizationId, actor, activityListFromInput(input) ?? []);
   const domains = normalizeDomains(input.allowedDomains);
   const fields = input.fields ?? defaultFields();
   const payload = { ...input, allowedDomains: domains ?? input.allowedDomains, fields };
@@ -663,8 +712,12 @@ export async function updateForm(
   userId: string,
   id: string,
   input: SaveFormInput,
+  actor: FormActor,
 ) {
   const existing = await loadForm(organizationId, id);
+  const storedIds = formActivityIds(assignmentOf(existing));
+  const nextIds = activityListFromInput(input, assignmentOf(existing)) ?? [];
+  await assertCanEditActivities(organizationId, actor, [...storedIds, ...nextIds]);
   const changeContest = input.changeContest === true;
   const nextSponsorId = input.sponsorId !== undefined ? input.sponsorId : existing.sponsorId;
   const nextContestId = input.contestId !== undefined ? input.contestId : existing.contestId;
@@ -788,8 +841,14 @@ function normalizeDomains(domains: string[] | undefined) {
   return cleaned;
 }
 
-export async function regenerateLink(organizationId: string, userId: string, id: string) {
+export async function regenerateLink(
+  organizationId: string,
+  userId: string,
+  id: string,
+  actor: FormActor,
+) {
   const existing = await loadForm(organizationId, id);
+  await assertCanEditActivities(organizationId, actor, formActivityIds(assignmentOf(existing)));
   if (existing.status !== 'saved' || !existing.slug || !existing.contest) {
     throw badRequest('Save the registration form before creating a new link.');
   }
@@ -952,8 +1011,13 @@ export async function giveQuizzes(
   userId: string,
   id: string,
   activityIds: string[],
+  actor: FormActor,
 ) {
   const existing = await loadForm(organizationId, id);
+  await assertCanEditActivities(organizationId, actor, [
+    ...formActivityIds(assignmentOf(existing)),
+    ...activityIds,
+  ]);
   if (existing.status !== 'saved' || !existing.contestId) {
     throw badRequest('Save the registration form before giving a quiz.');
   }

@@ -2,7 +2,7 @@ import { env } from '../config/env.js';
 import { getRedis, isRedisReady } from './redis.js';
 
 export function dashboardCacheKey(organizationId: string): string {
-  return `dash:summary:v2:${organizationId}`;
+  return `dash:summary:v3:${organizationId}`;
 }
 
 export function readCachedJson<T>(raw: string): T | null {

@@ -46,7 +46,7 @@ import { PageHeaderActions } from '@/contexts/page-header';
 import { showStoredEmailImages } from '@/components/email-body-images';
 import { useContainerNarrow } from '@/hooks/use-container-narrow';
 import { useOrgId } from '@/hooks/use-org-id';
-import { canManageUsersOrSettings, canMutateOrg } from '@/lib/access';
+import { canEditForm, canManageUsersOrSettings, canViewKind } from '@/lib/access';
 import {
   FIELD_TYPE_LABEL,
   formatIst,
@@ -132,7 +132,6 @@ export function ContestFormViewPage() {
   const auth = useAuth();
   const { narrow, ref } = useContainerNarrow();
   const membership = auth.status === 'authenticated' ? auth.membership : null;
-  const canMutate = canMutateOrg(membership);
   const canDelete = canManageUsersOrSettings(membership);
   const confirm = useConfirm();
   const [linkBusy, setLinkBusy] = useState(false);
@@ -240,9 +239,19 @@ export function ContestFormViewPage() {
   }
 
   const byRules = data.assignmentMode === 'rules';
-  const names = new Map(data.quizzes.map((quiz) => [quiz.id, quiz]));
+  const seeQuiz = canViewKind(membership, 'quiz');
+  const seeAssessment = canViewKind(membership, 'assessment');
+  const names = new Map(
+    data.quizzes
+      .filter((quiz) => (quiz.kind === 'assessment' ? seeAssessment : seeQuiz))
+      .map((quiz) => [quiz.id, quiz]),
+  );
   const quizzes = data.quizzes.filter((item) => item.kind !== 'assessment');
   const assessments = data.quizzes.filter((item) => item.kind === 'assessment');
+  const canEditThis = canEditForm(membership, {
+    quizCount: quizzes.length,
+    assessmentCount: assessments.length,
+  });
   const visibleFields = normalizeFields(data.fields).filter((field) => !field.deleted);
   const shown = [
     data.showContestImage ? 'Contest image' : null,
@@ -254,13 +263,13 @@ export function ContestFormViewPage() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeaderActions>
-        {canMutate && data.status === 'saved' ? (
+        {canEditThis && data.status === 'saved' ? (
           <Button type="button" onClick={() => setAddOpen(true)}>
             <UserPlusIcon data-icon="inline-start" />
             Add registration
           </Button>
         ) : null}
-        {canMutate ? (
+        {canEditThis ? (
           <Button
             type="button"
             variant="outline"
@@ -270,7 +279,7 @@ export function ContestFormViewPage() {
             Assign activity
           </Button>
         ) : null}
-        {canMutate ? (
+        {canEditThis ? (
           <Button
             type="button"
             variant="outline"
@@ -310,7 +319,7 @@ export function ContestFormViewPage() {
           slug={data.slug}
           linkActive={data.linkActive}
           contestName={data.contestName}
-          canMutate={canMutate && data.status === 'saved'}
+          canMutate={canEditThis && data.status === 'saved'}
           busy={linkBusy}
           onLinkActive={(active) => void onLinkActive(active)}
           onRegenerate={() => void onRegenerate()}
@@ -331,7 +340,15 @@ export function ContestFormViewPage() {
         <SectionCard
           icon={ClipboardListIcon}
           title="Activities"
-          description="Quizzes and assessments people receive through this form."
+          description={
+            seeQuiz && seeAssessment
+              ? 'Quizzes and assessments people receive through this form.'
+              : seeQuiz
+                ? 'Quizzes people receive through this form.'
+                : seeAssessment
+                  ? 'Assessments people receive through this form.'
+                  : 'Form settings and who registered.'
+          }
         >
           {byRules ? (
             <div className="flex flex-col gap-2 text-sm">
@@ -341,19 +358,27 @@ export function ContestFormViewPage() {
               {data.rules.map((rule, index) => (
                 <p key={rule.id} className="rounded-lg bg-muted px-3 py-2">
                   <span className="font-semibold">Rule {index + 1}: </span>
-                  {ruleSentence(rule, visibleFields, names)}
+                  {ruleSentence(
+                    {
+                      ...rule,
+                      activityIds: rule.activityIds.filter((id) => names.has(id)),
+                    },
+                    visibleFields,
+                    names,
+                  )}
                 </p>
               ))}
               <p className="rounded-lg bg-muted px-3 py-2">
                 <span className="text-muted-foreground">If no rule matches → </span>
                 {data.fallbackActivityIds
+                  .filter((id) => names.has(id))
                   .map((id) => names.get(id)?.name ?? 'Removed activity')
                   .join(', ') || 'nothing (they can still log in)'}
               </p>
             </div>
           ) : null}
-          <ActivityGroup title="Quizzes" items={quizzes} />
-          <ActivityGroup title="Assessments" items={assessments} />
+          {seeQuiz ? <ActivityGroup title="Quizzes" items={quizzes} /> : null}
+          {seeAssessment ? <ActivityGroup title="Assessments" items={assessments} /> : null}
         </SectionCard>
 
         <SectionCard
@@ -537,7 +562,7 @@ export function ContestFormViewPage() {
                         },
                       }}
                       edit={
-                        canMutate
+                        canEditThis
                           ? {
                               onClick: () => {
                                 setRegistrantMode('edit');
@@ -632,7 +657,7 @@ export function ContestFormViewPage() {
             if (!open) setActiveRegistrant(null);
           }}
           onEdit={
-            canMutate
+            canEditThis
               ? () => {
                   setRegistrantMode('edit');
                 }

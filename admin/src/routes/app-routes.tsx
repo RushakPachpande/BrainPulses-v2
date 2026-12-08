@@ -183,69 +183,73 @@ export function AppRoutes() {
             </Route>
             <Route path="users/:userId" element={<LegacyUserRoute />} />
 
-            <Route path="assessments" element={<ActivityListPage kind="assessment" />} />
-            <Route
-              path="assessments/registrations"
-              element={<RegistrationsPage kind="assessment" />}
-            />
-            <Route
-              path="assessments/registrations/:registrationId"
-              element={<RegistrationDetailPage kind="assessment" mode="view" />}
-            />
-            <Route path="assessments/reports" element={<ReportIndexPage kind="assessment" />} />
-            <Route
-              path="assessments/:activityId/rounds/:roundId/results"
-              element={<AssessmentRoundResultsPage />}
-            />
-            <Route
-              path="assessments/reports/:resultId"
-              element={<ResultDetailPage kind="assessment" />}
-            />
-            <Route
-              path="assessments/:activityId"
-              element={<ActivityWizardPage kind="assessment" mode="view" />}
-            />
-            <Route element={<RequireAccess gate={{ type: 'editKind', kind: 'assessment' }} />}>
+            <Route element={<RequireAccess gate={{ type: 'viewKind', kind: 'assessment' }} />}>
+              <Route path="assessments" element={<ActivityListPage kind="assessment" />} />
               <Route
-                path="assessments/new"
-                element={<ActivityWizardPage kind="assessment" mode="create" />}
+                path="assessments/registrations"
+                element={<RegistrationsPage kind="assessment" />}
               />
               <Route
-                path="assessments/:activityId/edit"
-                element={<ActivityWizardPage kind="assessment" mode="edit" />}
+                path="assessments/registrations/:registrationId"
+                element={<RegistrationDetailPage kind="assessment" mode="view" />}
+              />
+              <Route path="assessments/reports" element={<ReportIndexPage kind="assessment" />} />
+              <Route
+                path="assessments/:activityId/rounds/:roundId/results"
+                element={<AssessmentRoundResultsPage />}
               />
               <Route
-                path="assessments/registrations/:registrationId/edit"
-                element={<RegistrationDetailPage kind="assessment" mode="edit" />}
+                path="assessments/reports/:resultId"
+                element={<ResultDetailPage kind="assessment" />}
               />
+              <Route
+                path="assessments/:activityId"
+                element={<ActivityWizardPage kind="assessment" mode="view" />}
+              />
+              <Route element={<RequireAccess gate={{ type: 'editKind', kind: 'assessment' }} />}>
+                <Route
+                  path="assessments/new"
+                  element={<ActivityWizardPage kind="assessment" mode="create" />}
+                />
+                <Route
+                  path="assessments/:activityId/edit"
+                  element={<ActivityWizardPage kind="assessment" mode="edit" />}
+                />
+                <Route
+                  path="assessments/registrations/:registrationId/edit"
+                  element={<RegistrationDetailPage kind="assessment" mode="edit" />}
+                />
+              </Route>
             </Route>
 
-            <Route path="quizzes" element={<ActivityListPage kind="quiz" />} />
-            <Route path="quizzes/registrations" element={<RegistrationsPage kind="quiz" />} />
-            <Route
-              path="quizzes/registrations/:registrationId"
-              element={<RegistrationDetailPage kind="quiz" mode="view" />}
-            />
-            <Route path="quizzes/reports" element={<ReportIndexPage kind="quiz" />} />
-            <Route path="quizzes/:activityId/results" element={<QuizResultsPage />} />
-            <Route path="quizzes/reports/:resultId" element={<ResultDetailPage kind="quiz" />} />
-            <Route
-              path="quizzes/:activityId"
-              element={<ActivityWizardPage kind="quiz" mode="view" />}
-            />
-            <Route element={<RequireAccess gate={{ type: 'editKind', kind: 'quiz' }} />}>
+            <Route element={<RequireAccess gate={{ type: 'viewKind', kind: 'quiz' }} />}>
+              <Route path="quizzes" element={<ActivityListPage kind="quiz" />} />
+              <Route path="quizzes/registrations" element={<RegistrationsPage kind="quiz" />} />
               <Route
-                path="quizzes/new"
-                element={<ActivityWizardPage kind="quiz" mode="create" />}
+                path="quizzes/registrations/:registrationId"
+                element={<RegistrationDetailPage kind="quiz" mode="view" />}
               />
+              <Route path="quizzes/reports" element={<ReportIndexPage kind="quiz" />} />
+              <Route path="quizzes/:activityId/results" element={<QuizResultsPage />} />
+              <Route path="quizzes/reports/:resultId" element={<ResultDetailPage kind="quiz" />} />
               <Route
-                path="quizzes/:activityId/edit"
-                element={<ActivityWizardPage kind="quiz" mode="edit" />}
+                path="quizzes/:activityId"
+                element={<ActivityWizardPage kind="quiz" mode="view" />}
               />
-              <Route
-                path="quizzes/registrations/:registrationId/edit"
-                element={<RegistrationDetailPage kind="quiz" mode="edit" />}
-              />
+              <Route element={<RequireAccess gate={{ type: 'editKind', kind: 'quiz' }} />}>
+                <Route
+                  path="quizzes/new"
+                  element={<ActivityWizardPage kind="quiz" mode="create" />}
+                />
+                <Route
+                  path="quizzes/:activityId/edit"
+                  element={<ActivityWizardPage kind="quiz" mode="edit" />}
+                />
+                <Route
+                  path="quizzes/registrations/:registrationId/edit"
+                  element={<RegistrationDetailPage kind="quiz" mode="edit" />}
+                />
+              </Route>
             </Route>
 
             <Route path="settings" element={<GeneralSettingsPage />} />

@@ -10,7 +10,7 @@ const AUDIT_PHRASE: Record<string, string> = {
   'participant.update': 'updated a participant',
   'participant.delete': 'removed a participant',
   'participant.import': 'imported participants',
-  'user.invite': 'invited a user',
+  'user.invite': 'added a user',
   'user.update': 'updated a user',
   'user.delete': 'removed a user',
   'user.password_change': 'changed their password',
@@ -56,6 +56,18 @@ function auditPhrase(action: string) {
   return AUDIT_PHRASE[action] ?? action.replaceAll('.', ' ').replaceAll('_', ' ').trim();
 }
 
+function auditKind(action: string): 'quiz' | 'assessment' | null {
+  if (action.startsWith('quiz.') || action === 'contest_form.give_quiz') return 'quiz';
+  if (action.startsWith('assessment.')) return 'assessment';
+  return null;
+}
+
+type DashboardSummary = {
+  kpis: { label: string; value: number }[];
+  charts: { title: string; values: number[]; labels?: string[]; scaleMax?: number }[];
+  activity: { id: string; text: string; at: Date; kind: 'quiz' | 'assessment' | null }[];
+};
+
 function monthLabel(value: Date | string) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return 'Month';
@@ -68,7 +80,7 @@ function monthLabel(value: Date | string) {
 
 export async function getDashboardSummary(organizationId: string) {
   const key = dashboardCacheKey(organizationId);
-  const cached = await cacheGet<unknown>(key);
+  const cached = await cacheGet<DashboardSummary>(key);
   if (cached) return cached;
 
   const [totalParticipants, activities, completedAttempts, recentAudit, registrationsByMonth] =
@@ -87,7 +99,7 @@ export async function getDashboardSummary(organizationId: string) {
       prisma.auditEvent.findMany({
         where: { organizationId },
         orderBy: { createdAt: 'desc' },
-        take: 5,
+        take: 40,
         include: { actorUser: { select: { name: true } } },
       }),
       prisma.$queryRaw<{ month: Date; count: bigint }[]>`
@@ -153,9 +165,48 @@ export async function getDashboardSummary(organizationId: string) {
       id: event.id,
       text: `${auditActor(event.actorType, event.actorUser?.name)} ${auditPhrase(event.action)}`,
       at: event.createdAt,
+      kind: auditKind(event.action),
     })),
   };
 
   await cacheSet(key, summary);
   return summary;
+}
+
+function kindVisible(
+  actor: { role: string; assessmentAccess: string; quizAccess: string },
+  kind: 'quiz' | 'assessment',
+) {
+  if (actor.role === 'super_admin') return true;
+  const level = kind === 'quiz' ? actor.quizAccess : actor.assessmentAccess;
+  return level !== 'none';
+}
+
+/** Drops quiz or assessment cards and audit lines the actor cannot see. */
+export function filterDashboardSummary(
+  summary: DashboardSummary,
+  actor: { role: string; assessmentAccess: string; quizAccess: string },
+) {
+  const showQuiz = kindVisible(actor, 'quiz');
+  const showAssessment = kindVisible(actor, 'assessment');
+  return {
+    kpis: summary.kpis.filter((kpi) => {
+      if (!showQuiz && kpi.label === 'Active Quizzes') return false;
+      if (!showAssessment && kpi.label === 'Active Assessments') return false;
+      return true;
+    }),
+    charts: summary.charts.filter((chart) => {
+      if (!showQuiz && chart.title.startsWith('Quiz')) return false;
+      if (!showAssessment && chart.title.startsWith('Assessment')) return false;
+      return true;
+    }),
+    activity: summary.activity
+      .filter((item) => {
+        if (item.kind === 'quiz' && !showQuiz) return false;
+        if (item.kind === 'assessment' && !showAssessment) return false;
+        return true;
+      })
+      .slice(0, 5)
+      .map(({ id, text, at }) => ({ id, text, at })),
+  };
 }

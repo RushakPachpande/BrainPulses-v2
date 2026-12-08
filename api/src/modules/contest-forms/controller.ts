@@ -22,6 +22,7 @@ export async function quizzes(req: Request, res: Response, next: NextFunction) {
     const data = await service.listContestQuizzes(
       actor.organizationId,
       String(req.query.contestId),
+      actor,
     );
     res.json({ data });
   } catch (err) {
@@ -72,6 +73,7 @@ export async function updateRegistrant(req: Request, res: Response, next: NextFu
       req.params.id as string,
       req.params.submissionId as string,
       req.body.answers as Record<string, string | string[] | boolean>,
+      actor,
     );
     res.json({ data });
   } catch (err) {
@@ -86,6 +88,7 @@ export async function create(req: Request, res: Response, next: NextFunction) {
       actor.organizationId,
       actor.userId,
       req.body as SaveFormInput,
+      actor,
     );
     res.status(201).json({ data });
   } catch (err) {
@@ -101,6 +104,7 @@ export async function update(req: Request, res: Response, next: NextFunction) {
       actor.userId,
       req.params.id as string,
       req.body as SaveFormInput,
+      actor,
     );
     res.json({ data });
   } catch (err) {
@@ -130,6 +134,7 @@ export async function regenerate(req: Request, res: Response, next: NextFunction
       actor.organizationId,
       actor.userId,
       req.params.id as string,
+      actor,
     );
     res.json({ data });
   } catch (err) {
@@ -145,6 +150,7 @@ export async function give(req: Request, res: Response, next: NextFunction) {
       actor.userId,
       req.params.id as string,
       req.body.activityIds as string[],
+      actor,
     );
     res.json({ data });
   } catch (err) {

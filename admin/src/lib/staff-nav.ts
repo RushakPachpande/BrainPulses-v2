@@ -9,6 +9,8 @@ import {
   UsersIcon,
   type LucideIcon,
 } from 'lucide-react';
+import type { AuthMembership } from '@/contexts/auth-context';
+import { canEditKind, canMutateOrg, canViewKind } from '@/lib/access';
 
 export type NavChildItem = { to: string; label: string; end: boolean };
 export type NavGroupItem = {
@@ -79,4 +81,22 @@ export function navForRole(role: 'super_admin' | 'admin' | 'audit_admin'): NavGr
     ];
   }
   return nav;
+}
+
+/** Drops a kind the membership cannot see, and create links the membership cannot use. */
+export function navForMembership(membership: AuthMembership | null | undefined): NavGroupItem[] {
+  const role = membership?.role ?? 'admin';
+  if (role === 'audit_admin') return navForRole(role);
+  return nav.flatMap((item) => {
+    if (item.to === '/quizzes' && !canViewKind(membership, 'quiz')) return [];
+    if (item.to === '/assessments' && !canViewKind(membership, 'assessment')) return [];
+    if (!item.children) return [item];
+    const children = item.children.filter((child) => {
+      if (child.to === '/quizzes/new') return canEditKind(membership, 'quiz');
+      if (child.to === '/assessments/new') return canEditKind(membership, 'assessment');
+      if (child.to === '/participants/forms/new') return canMutateOrg(membership);
+      return true;
+    });
+    return [{ ...item, children }];
+  });
 }

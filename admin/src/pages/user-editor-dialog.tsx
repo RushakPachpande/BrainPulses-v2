@@ -165,13 +165,13 @@ export function UserEditorDialog({
         assessmentAccess,
         quizAccess,
       });
-      toast.success('User invited.');
+      toast.success('User added.');
       allowLeave();
       setDirty(false);
       onSaved?.();
       onOpenChange(false);
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : 'Could not invite user.');
+      toast.error(err instanceof ApiError ? err.message : 'Could not add user.');
     } finally {
       setSaving(false);
     }
@@ -229,7 +229,7 @@ export function UserEditorDialog({
     }
   }
 
-  const title = mode === 'create' ? 'Invite User' : 'Edit User';
+  const title = mode === 'create' ? 'Add User' : 'Edit User';
   const description =
     mode === 'create'
       ? 'Create an admin membership for this organization. Password must be at least 8 characters.'
@@ -276,7 +276,7 @@ export function UserEditorDialog({
             </Button>
           ) : null}
           <SaveButton form={formId} pending={saving} disabled={loading}>
-            {mode === 'create' ? 'Invite user' : 'Save changes'}
+            {mode === 'create' ? 'Add user' : 'Save changes'}
           </SaveButton>
         </>
       }

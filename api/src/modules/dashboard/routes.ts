@@ -7,7 +7,7 @@ import {
   userActor,
   withTenantContext,
 } from '../../middleware/auth.js';
-import { getDashboardSummary } from './service.js';
+import { filterDashboardSummary, getDashboardSummary } from './service.js';
 
 export const dashboardRouter = Router();
 
@@ -19,7 +19,8 @@ dashboardRouter.get(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const actor = userActor(req);
-      const data = await getDashboardSummary(actor.organizationId);
+      const summary = await getDashboardSummary(actor.organizationId);
+      const data = filterDashboardSummary(summary, actor);
       res.json({ data });
     } catch (err) {
       next(err);
