@@ -15,7 +15,7 @@ export type AuthOrganization = {
 
 export type AuthMembership = {
   id: string;
-  role: 'super_admin' | 'admin';
+  role: 'super_admin' | 'admin' | 'audit_admin';
   assessmentAccess: string;
   quizAccess: string;
 };

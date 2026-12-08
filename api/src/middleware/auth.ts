@@ -23,6 +23,20 @@ function bearer(req: Request): string | null {
   return header.slice(7).trim() || null;
 }
 
+/** Routes an audit admin may call. Every other authenticated API route is forbidden. */
+function auditAdminMayCall(req: Request): boolean {
+  const path = (req.originalUrl ?? req.url).split('?')[0] ?? '';
+  if (path.startsWith('/api/staff-audit')) return true;
+  if (path.startsWith('/api/audit-admins')) return true;
+  return (
+    path === '/api/auth/session' ||
+    path === '/api/auth/password' ||
+    path === '/api/auth/sign-out' ||
+    path === '/api/auth/refresh' ||
+    path === '/api/auth/select-organization'
+  );
+}
+
 /** Paths a user with mustChangePassword may still call with their access token. */
 function isMustChangePasswordAllowed(req: Request): boolean {
   const path = (req.originalUrl ?? req.url).split('?')[0] ?? '';
@@ -58,6 +72,9 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
         quizAccess: payload.quizAccess,
         mustChangePassword: payload.mustChangePassword === true,
       };
+      if (payload.role === 'audit_admin' && !auditAdminMayCall(req)) {
+        throw forbidden('You do not have permission to perform this action.');
+      }
       return next();
     }
 

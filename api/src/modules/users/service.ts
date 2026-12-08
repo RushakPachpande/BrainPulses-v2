@@ -44,6 +44,7 @@ export async function listUsers(
   actorRole: string,
 ) {
   const and: Prisma.MembershipWhereInput[] = [];
+  and.push({ role: { not: 'audit_admin' } });
   if (actorRole !== 'super_admin') {
     and.push({ role: { not: 'super_admin' } });
   }
@@ -90,7 +91,11 @@ export async function getMembership(
     where: { organizationId, id: membershipId },
     include: { user: true },
   });
-  if (!membership || (actorRole !== 'super_admin' && membership.role === 'super_admin')) {
+  if (
+    !membership ||
+    membership.role === 'audit_admin' ||
+    (actorRole !== 'super_admin' && membership.role === 'super_admin')
+  ) {
     throw notFound('User membership not found.');
   }
   return mapMembership(membership);
@@ -108,6 +113,13 @@ export async function inviteUser(
 
   const email = input.email.toLowerCase();
   let user = await prisma.user.findUnique({ where: { email } });
+  if (user) {
+    const hidden = await prisma.membership.findFirst({
+      where: { userId: user.id, role: 'audit_admin' },
+      select: { id: true },
+    });
+    if (hidden) throw conflict('That email cannot be invited.');
+  }
 
   if (!user) {
     user = await prisma.user.create({
@@ -176,7 +188,7 @@ export async function updateMembership(
     where: { organizationId, id: membershipId },
     include: { user: true },
   });
-  if (!existing) throw notFound('User membership not found.');
+  if (!existing || existing.role === 'audit_admin') throw notFound('User membership not found.');
 
   if (actorRole !== 'super_admin') {
     if (existing.role === 'super_admin') {
@@ -318,7 +330,7 @@ export async function resetMembershipPassword(
     where: { organizationId, id: membershipId },
     include: { user: true },
   });
-  if (!existing) throw notFound('User membership not found.');
+  if (!existing || existing.role === 'audit_admin') throw notFound('User membership not found.');
 
   if (input.password !== input.confirmPassword) {
     throw badRequest('Passwords do not match.', { confirmPassword: 'Passwords do not match.' });
@@ -370,7 +382,7 @@ export async function deleteUserCompletely(
     where: { organizationId, id: membershipId },
     include: { user: true },
   });
-  if (!existing) throw notFound('User membership not found.');
+  if (!existing || existing.role === 'audit_admin') throw notFound('User membership not found.');
 
   if (existing.userId === actorUserId) {
     throw forbidden('You cannot delete your own account.');

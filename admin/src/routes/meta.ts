@@ -82,6 +82,11 @@ export const pageMeta: Record<string, PageMeta> = {
     title: 'Email templates',
     description: 'HTML email templates with variables for registration messages.',
   },
+  '/settings/audit-admins': {
+    crumb: 'BrainPulses / Audit admins',
+    title: 'Audit admins',
+    description: 'Accounts that can review this organization’s audit log.',
+  },
   '/settings/audit-log': {
     crumb: 'BrainPulses / Settings / Audit log',
     title: 'Audit log',

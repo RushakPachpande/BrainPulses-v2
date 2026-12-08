@@ -1,18 +1,6 @@
 import { Fragment, useEffect, useState, type CSSProperties } from 'react';
 import { Link, NavLink, Outlet, useLocation, useMatch, useNavigate } from 'react-router';
-import {
-  ChevronDownIcon,
-  CircleHelpIcon,
-  HandshakeIcon,
-  KeyRoundIcon,
-  LayoutDashboardIcon,
-  ListIcon,
-  LogOutIcon,
-  SlidersHorizontalIcon,
-  TrophyIcon,
-  UsersIcon,
-  type LucideIcon,
-} from 'lucide-react';
+import { ChevronDownIcon, KeyRoundIcon, LogOutIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { ConfirmProvider } from '@/components/confirm-dialog';
 import { useConfirm } from '@/components/use-confirm';
@@ -50,64 +38,8 @@ import {
 } from '@/components/ui/sidebar';
 import { PageHeaderProvider } from '@/contexts/page-header';
 import { usePageHeader } from '@/contexts/use-page-header';
+import { navForRole, type NavChildItem, type NavGroupItem } from '@/lib/staff-nav';
 import { resolvePageMeta } from '@/routes/meta';
-
-type NavLinkItem = { to: string; label: string; icon: LucideIcon; end: boolean };
-type NavChildItem = { to: string; label: string; end: boolean };
-type NavGroupItem = NavLinkItem & { children?: NavChildItem[] };
-
-const nav: NavGroupItem[] = [
-  { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboardIcon, end: true },
-  {
-    to: '/participants',
-    label: 'Registration Forms',
-    icon: UsersIcon,
-    end: false,
-    children: [
-      { to: '/participants', label: 'All Forms', end: true },
-      { to: '/participants/forms/new', label: 'Create New Form', end: true },
-    ],
-  },
-  { to: '/sponsors', label: 'Sponsors', icon: HandshakeIcon, end: true },
-  { to: '/contests', label: 'Contests', icon: TrophyIcon, end: true },
-  {
-    to: '/quizzes',
-    label: 'Quizzes',
-    icon: CircleHelpIcon,
-    end: false,
-    children: [
-      { to: '/quizzes', label: 'All Quizzes', end: true },
-      { to: '/quizzes/new', label: 'Create Quiz', end: true },
-      { to: '/quizzes/registrations', label: 'Registrations', end: true },
-      { to: '/quizzes/reports', label: 'Reports & Results', end: true },
-    ],
-  },
-  {
-    to: '/assessments',
-    label: 'Assessments',
-    icon: ListIcon,
-    end: false,
-    children: [
-      { to: '/assessments', label: 'All Assessments', end: true },
-      { to: '/assessments/new', label: 'Create Assessment', end: true },
-      { to: '/assessments/registrations', label: 'Registrations', end: true },
-      { to: '/assessments/reports', label: 'Reports & Results', end: true },
-    ],
-  },
-  {
-    to: '/settings',
-    label: 'Settings',
-    icon: SlidersHorizontalIcon,
-    end: false,
-    children: [
-      { to: '/settings', label: 'General', end: true },
-      { to: '/settings/email-accounts', label: 'Email accounts', end: true },
-      { to: '/settings/templates', label: 'Templates', end: true },
-      { to: '/users', label: 'Users', end: true },
-      { to: '/settings/audit-log', label: 'Audit log', end: false },
-    ],
-  },
-];
 
 /** Prefer the longest matching sibling so `/quizzes/new` does not light up “All Quizzes”. */
 function isNavChildActive(
@@ -341,7 +273,10 @@ function ChangePasswordButton() {
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  if (auth.status !== 'authenticated' || auth.membership.role !== 'super_admin') {
+  if (
+    auth.status !== 'authenticated' ||
+    (auth.membership.role !== 'super_admin' && auth.membership.role !== 'audit_admin')
+  ) {
     return null;
   }
 
@@ -379,7 +314,7 @@ function ChangePasswordButton() {
                 organization: result.session.organization,
                 membership: {
                   id: result.session.membership.id,
-                  role: result.session.membership.role as 'super_admin' | 'admin',
+                  role: result.session.membership.role as 'super_admin' | 'admin' | 'audit_admin',
                   assessmentAccess: result.session.membership.assessmentAccess,
                   quizAccess: result.session.membership.quizAccess,
                 },
@@ -407,12 +342,16 @@ export function AdminLayout() {
   const meta = resolvePageMeta(pathname);
   const crumbs = meta.crumb.split(' / ');
   const userName = auth.status === 'authenticated' ? auth.user.name : 'Admin';
+  const role = auth.status === 'authenticated' ? auth.membership.role : null;
   const userRole =
-    auth.status === 'authenticated'
-      ? auth.membership.role === 'super_admin'
-        ? 'Super Admin'
-        : 'Admin'
-      : 'Administrator';
+    role === 'super_admin'
+      ? 'Super Admin'
+      : role === 'audit_admin'
+        ? 'Audit Admin'
+        : role === 'admin'
+          ? 'Admin'
+          : 'Administrator';
+  const items = navForRole(role ?? 'admin');
   const userInitials = userName
     .split(' ')
     .map((part) => part[0])
@@ -453,7 +392,10 @@ export function AdminLayout() {
             <SidebarMenu className="group-data-[collapsible=icon]:w-auto group-data-[collapsible=icon]:items-center">
               <SidebarMenuItem>
                 <SidebarMenuButton asChild size="lg" tooltip="BrainPulses">
-                  <NavLink to="/dashboard" className="text-foreground">
+                  <NavLink
+                    to={role === 'audit_admin' ? '/settings/audit-log' : '/dashboard'}
+                    className="text-foreground"
+                  >
                     <img src="/brand.svg" alt="" className="size-8 shrink-0" />
                     <span className="text-base font-semibold group-data-[collapsible=icon]:hidden">
                       BrainPulses
@@ -467,20 +409,9 @@ export function AdminLayout() {
             <SidebarGroup>
               <SidebarGroupContent>
                 <SidebarMenu className="gap-2 group-data-[collapsible=icon]:items-center">
-                  {nav.map((item) => {
-                    const visible =
-                      auth.status === 'authenticated' && auth.membership.role === 'super_admin'
-                        ? item
-                        : item.to === '/settings'
-                          ? {
-                              ...item,
-                              children: item.children?.filter(
-                                (child) => child.to !== '/settings/audit-log',
-                              ),
-                            }
-                          : item;
-                    return <NavItem key={item.to} item={visible} pathname={pathname} />;
-                  })}
+                  {items.map((item) => (
+                    <NavItem key={item.to} item={item} pathname={pathname} />
+                  ))}
                 </SidebarMenu>
               </SidebarGroupContent>
             </SidebarGroup>

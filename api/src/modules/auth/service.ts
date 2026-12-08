@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Response } from 'express';
+import type { AccessLevel, MembershipRole } from '#prisma';
 import { env } from '../../config/env.js';
 import { writeAudit } from '../../lib/audit.js';
 import { recordStaffAudit } from '../../lib/staff-audit.js';
@@ -69,9 +70,9 @@ async function issueSession(
     id: string;
     userId: string;
     organizationId: string;
-    role: 'super_admin' | 'admin';
-    assessmentAccess: 'full' | 'edit' | 'view' | 'none';
-    quizAccess: 'full' | 'edit' | 'view' | 'none';
+    role: MembershipRole;
+    assessmentAccess: AccessLevel;
+    quizAccess: AccessLevel;
     organization: { id: string; name: string; slug: string };
     user: { id: string; email: string; name: string; mustChangePassword: boolean };
   },

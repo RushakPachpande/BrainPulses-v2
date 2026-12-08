@@ -258,6 +258,10 @@ export function createApp() {
     lazyRouter(() => import('./modules/staff-audit/routes.js').then((m) => m.staffAuditRouter)),
   );
   app.use(
+    '/api/audit-admins',
+    lazyRouter(() => import('./modules/audit-admins/routes.js').then((m) => m.auditAdminsRouter)),
+  );
+  app.use(
     '/api/files',
     lazyRouter(() => import('./modules/files/routes.js').then((m) => m.filesRouter)),
   );

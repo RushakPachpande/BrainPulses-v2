@@ -830,6 +830,51 @@ export async function resetUserPassword(
   return apiPostData<{ ok: true; self: boolean }>(`/api/users/${membershipId}/password`, payload);
 }
 
+export async function getAuditAdmins(signal?: AbortSignal): Promise<AdminUser[]> {
+  if (useFixtures) return [];
+  const rows = await apiGetList<ApiUserRow>('/api/audit-admins', { limit: 100 }, { signal });
+  return rows.map(mapUserFromApi);
+}
+
+export async function createAuditAdmin(payload: {
+  name: string;
+  email: string;
+  password: string;
+  isActive: boolean;
+}) {
+  const data = await apiPostData('/api/audit-admins', payload);
+  invalidateAdmin(['auditAdmins']);
+  return data;
+}
+
+export async function updateAuditAdmin(
+  membershipId: string,
+  payload: { name?: string; email?: string; isActive?: boolean },
+) {
+  const data = await apiPatchData(`/api/audit-admins/${membershipId}`, payload);
+  invalidateAdmin(['auditAdmins']);
+  return data;
+}
+
+export async function resetAuditAdminPassword(
+  membershipId: string,
+  payload: { password: string; confirmPassword: string; mustChangePassword: boolean },
+) {
+  return apiPostData<{ ok: true; self: boolean }>(
+    `/api/audit-admins/${membershipId}/password`,
+    payload,
+  );
+}
+
+export async function deleteAuditAdmin(membershipId: string, password: string) {
+  const body = await apiRequest<{ data: { deleted: true; email: string } }>(
+    `/api/audit-admins/${membershipId}`,
+    { method: 'DELETE', body: JSON.stringify({ password }) },
+  );
+  invalidateAdmin(['auditAdmins']);
+  return body.data;
+}
+
 /** Change the signed-in user's password. Forced change returns a new session. */
 export async function changeOwnPassword(payload: {
   currentPassword?: string;

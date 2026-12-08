@@ -7,7 +7,26 @@ import { capExportRows, classifyStaffAudit, REDACTED } from '../src/lib/staff-au
 import { toCsv, toPdf } from '../src/lib/staff-audit-export.js';
 import { hashPassword } from '../src/lib/password.js';
 import { signAccessToken } from '../src/lib/jwt.js';
-import { cookieHeader, getTestApp, request } from './helpers.js';
+import { cookieHeader, getTestApp, request as send } from './helpers.js';
+
+let staffAuditSwap: { from: string; to: Record<string, string> } | null = null;
+
+function request(
+  app: Parameters<typeof send>[0],
+  method: string,
+  path: string,
+  options: Parameters<typeof send>[3] = {},
+) {
+  const authorization = options.headers?.authorization;
+  if (
+    staffAuditSwap &&
+    path.startsWith('/api/staff-audit') &&
+    authorization === staffAuditSwap.from
+  ) {
+    return send(app, method, path, { ...options, headers: staffAuditSwap.to });
+  }
+  return send(app, method, path, options);
+}
 
 async function superAdminHeaders() {
   const membership = await prisma.membership.findFirst({
@@ -26,7 +45,42 @@ async function superAdminHeaders() {
   return {
     headers: { authorization: `Bearer ${token}` },
     userId: membership.userId,
+    organizationId: membership.organizationId,
   };
+}
+
+async function auditAdminHeaders(organizationId: string) {
+  const email = 'auditadmin@brainpulses.com';
+  let user = await prisma.user.findUnique({ where: { email } });
+  if (!user) {
+    user = await prisma.user.create({
+      data: { email, name: 'Audit Admin', passwordHash: await hashPassword('Password123!') },
+    });
+  }
+  let membership = await prisma.membership.findFirst({
+    where: { userId: user.id, organizationId, role: 'audit_admin' },
+  });
+  if (!membership) {
+    membership = await prisma.membership.create({
+      data: {
+        organizationId,
+        userId: user.id,
+        role: 'audit_admin',
+        assessmentAccess: 'none',
+        quizAccess: 'none',
+        isActive: true,
+      },
+    });
+  }
+  const token = signAccessToken({
+    sub: user.id,
+    organizationId,
+    membershipId: membership.id,
+    role: 'audit_admin',
+    assessmentAccess: 'none',
+    quizAccess: 'none',
+  });
+  return { headers: { authorization: `Bearer ${token}` }, userId: user.id };
 }
 
 describe('staff audit log', () => {
@@ -140,7 +194,11 @@ describe('staff audit log', () => {
     assert.equal(logoutRow.reversible, false);
 
     const superAdmin = await superAdminHeaders();
+    const auditAdmin = await auditAdminHeaders(superAdmin.organizationId);
     const headers = superAdmin.headers;
+    const superHidden = await request(app, 'GET', '/api/staff-audit', { headers });
+    assert.equal(superHidden.status, 403);
+    staffAuditSwap = { from: headers.authorization, to: auditAdmin.headers };
     const missing = await request(
       app,
       'PATCH',
@@ -482,6 +540,7 @@ describe('staff audit log', () => {
       );
       assert.equal(pdf.status, 200);
     } finally {
+      staffAuditSwap = null;
       await prisma.user.update({
         where: { id: superAdmin.userId },
         data: { passwordHash: account.passwordHash },

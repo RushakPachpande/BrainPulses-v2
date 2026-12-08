@@ -29,7 +29,7 @@ import { validate } from '../../middleware/validate.js';
 
 export const staffAuditRouter = Router();
 
-staffAuditRouter.use(requireAuth, requireUser, requireRole('super_admin'), withTenantContext);
+staffAuditRouter.use(requireAuth, requireUser, requireRole('audit_admin'), withTenantContext);
 
 const listSchema = z.object({
   page: z.coerce.number().int().min(1).default(1),

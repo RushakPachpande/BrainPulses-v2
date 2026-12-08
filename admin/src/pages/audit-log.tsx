@@ -21,20 +21,17 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
 import { PageHeaderActions } from '@/contexts/page-header';
 import { useOrgId } from '@/hooks/use-org-id';
 import { ApiError } from '@/lib/api-client';
 import { ALL_DATE_RANGE, rangeForPreset, type DateRangeValue } from '@/lib/date-range';
 import { adminQueryKeys } from '@/lib/query-keys';
-import { exportStaffAudit, getStaffAudit, type StaffAuditQuery } from '@/services';
+import {
+  exportStaffAudit,
+  getStaffAudit,
+  type StaffAuditQuery,
+  type StaffAuditRow,
+} from '@/services';
 
 const EXPORTS = [
   { format: 'csv', label: 'CSV' },
@@ -59,6 +56,54 @@ function formatWhen(value: string) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
   return date.toLocaleString();
+}
+
+function dayLabel(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return 'Unknown date';
+  return date.toLocaleDateString(undefined, {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+  });
+}
+
+function relativeTime(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  const minutes = Math.round((Date.now() - date.getTime()) / 60000);
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.round(hours / 24);
+  return `${days}d ago`;
+}
+
+function clip(value: unknown) {
+  const text =
+    value === null || value === undefined || value === ''
+      ? 'empty'
+      : typeof value === 'string'
+        ? value
+        : JSON.stringify(value);
+  return text.length <= 48 ? text : `${text.slice(0, 45)}…`;
+}
+
+function previewChanges(changes: StaffAuditRow['changes']) {
+  return Object.entries(changes).slice(0, 2);
+}
+
+function groupByDay(rows: StaffAuditRow[]) {
+  const groups: { label: string; rows: StaffAuditRow[] }[] = [];
+  for (const row of rows) {
+    const label = dayLabel(row.createdAt);
+    const last = groups.at(-1);
+    if (!last || last.label !== label) groups.push({ label, rows: [row] });
+    else last.rows.push(row);
+  }
+  return groups;
 }
 
 export function AuditLogPage() {
@@ -196,54 +241,55 @@ export function AuditLogPage() {
 
       {listQuery.isSuccess ? (
         <Card>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>When</TableHead>
-                <TableHead>User</TableHead>
-                <TableHead>Action</TableHead>
-                <TableHead>Target</TableHead>
-                <TableHead>Summary</TableHead>
-                <TableHead>Rollback</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={6}>No audit events match these filters.</TableCell>
-                </TableRow>
-              ) : (
-                rows.map((row) => (
-                  <TableRow
-                    key={row.id}
-                    className="cursor-pointer"
-                    tabIndex={0}
-                    onClick={() => void navigate(`/settings/audit-log/${row.id}`)}
-                    onKeyDown={(event) => {
-                      if (event.key !== 'Enter' && event.key !== ' ') return;
-                      event.preventDefault();
-                      void navigate(`/settings/audit-log/${row.id}`);
-                    }}
-                  >
-                    <TableCell>{formatWhen(row.createdAt)}</TableCell>
-                    <TableCell>
-                      <span className="font-medium">{row.actorName}</span>
-                      <span className="block text-muted-foreground">{row.actorEmail}</span>
-                    </TableCell>
-                    <TableCell>{row.action}</TableCell>
-                    <TableCell>
-                      {row.targetType}
-                      {row.targetId ? (
-                        <span className="block text-muted-foreground">{row.targetId}</span>
-                      ) : null}
-                    </TableCell>
-                    <TableCell>{row.summary}</TableCell>
-                    <TableCell>{row.reversible ? 'Review' : 'Not reversible'}</TableCell>
-                  </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
+          {rows.length === 0 ? (
+            <p className="p-4 text-sm">No audit events match these filters.</p>
+          ) : (
+            groupByDay(rows).map((group) => (
+              <section key={group.label}>
+                <h2 className="bg-muted px-4 py-2 text-sm font-medium text-foreground">
+                  {group.label}
+                </h2>
+                <ul>
+                  {group.rows.map((row) => {
+                    const fields = previewChanges(row.changes);
+                    return (
+                      <li key={row.id}>
+                        <button
+                          type="button"
+                          className="flex w-full flex-col gap-1 border-t px-4 py-3 text-left hover:bg-muted/60"
+                          onClick={() => void navigate(`/settings/audit-log/${row.id}`)}
+                        >
+                          <span className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
+                            <span>
+                              <span className="font-medium">{row.actorName}</span>{' '}
+                              <span>{row.summary}</span>
+                            </span>
+                            <span className="text-sm text-muted-foreground">
+                              {relativeTime(row.createdAt)}
+                              <span className="px-1">·</span>
+                              <time dateTime={row.createdAt}>{formatWhen(row.createdAt)}</time>
+                            </span>
+                          </span>
+                          <span className="text-sm text-muted-foreground">
+                            {row.targetType}
+                            {row.targetId ? ` · ${row.targetId}` : ''}
+                            <span className="px-1">·</span>
+                            {row.reversible ? 'Can roll back' : 'Not reversible'}
+                          </span>
+                          {fields.map(([field, change]) => (
+                            <span key={field} className="truncate text-sm text-muted-foreground">
+                              <span className="text-foreground">{field}</span>:{' '}
+                              {clip(change.before)} → {clip(change.after)}
+                            </span>
+                          ))}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            ))
+          )}
           <div className="flex flex-col gap-3 border-t p-4 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm text-muted-foreground">
               Showing {start} to {end} of {total} events

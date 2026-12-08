@@ -17,6 +17,13 @@ function showValue(value: unknown) {
   return JSON.stringify(value);
 }
 
+function changeLabel(before: unknown, after: unknown) {
+  const empty = (value: unknown) => value === null || value === undefined || value === '';
+  if (empty(before) && !empty(after)) return 'Added';
+  if (!empty(before) && empty(after)) return 'Removed';
+  return 'Changed';
+}
+
 export function AuditLogDetailPage() {
   const { auditId = '' } = useParams();
   const orgId = useOrgId();
@@ -102,19 +109,30 @@ export function AuditLogDetailPage() {
               {changes.length === 0 ? (
                 <p className="text-sm">No field values were stored.</p>
               ) : null}
-              {changes.map(([field, change]) => (
-                <div key={field} className="grid grid-cols-1 gap-2 border-b pb-3 sm:grid-cols-3">
-                  <p className="font-medium">{field}</p>
-                  <p>
-                    <span className="text-muted-foreground">Before</span>
-                    <span className="block wrap-break-word">{showValue(change.before)}</span>
-                  </p>
-                  <p>
-                    <span className="text-muted-foreground">After</span>
-                    <span className="block wrap-break-word">{showValue(change.after)}</span>
-                  </p>
-                </div>
-              ))}
+              {changes.map(([field, change]) => {
+                const label = changeLabel(change.before, change.after);
+                const tone =
+                  label === 'Added'
+                    ? 'text-success'
+                    : label === 'Removed'
+                      ? 'text-destructive'
+                      : 'text-foreground';
+                return (
+                  <div key={field} className="grid grid-cols-1 gap-2 border-b pb-3 sm:grid-cols-3">
+                    <p className="font-medium">
+                      {field} <span className={tone}>{label}</span>
+                    </p>
+                    <p>
+                      <span className="text-muted-foreground">Before</span>
+                      <span className="block wrap-break-word">{showValue(change.before)}</span>
+                    </p>
+                    <p>
+                      <span className="text-muted-foreground">After</span>
+                      <span className="block wrap-break-word">{showValue(change.after)}</span>
+                    </p>
+                  </div>
+                );
+              })}
             </CardContent>
           </Card>
 
