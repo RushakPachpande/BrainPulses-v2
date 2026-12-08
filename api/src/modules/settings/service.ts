@@ -1,5 +1,6 @@
 import type { Prisma, SettingGroup } from '#prisma';
 import { writeAudit } from '../../lib/audit.js';
+import { recordStaffAudit } from '../../lib/staff-audit.js';
 import { badRequest } from '../../lib/errors.js';
 import { PARTICIPANT_LOGIN_IMAGE_KEY } from '../../lib/participant-login.js';
 import { prisma } from '../../lib/prisma.js';
@@ -102,6 +103,14 @@ export async function patchSettings(
     targetType: 'settings',
     targetId: group,
     metadata: next as Prisma.InputJsonValue,
+  });
+  await recordStaffAudit({
+    organizationId: organizationId,
+    actorUserId: actorUserId,
+    action: 'settings.update',
+    targetType: 'settings',
+    targetId: group,
+    summary: 'settings.update',
   });
 
   return getSettings(organizationId, group);

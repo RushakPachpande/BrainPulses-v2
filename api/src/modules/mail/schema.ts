@@ -36,3 +36,12 @@ export const templateBodySchema = z
   .strict();
 
 export const templateUpdateSchema = templateBodySchema.partial();
+
+export const templateTestSchema = z
+  .object({
+    to: z.string().trim().email().max(320),
+    html: z.string().trim().min(1).max(200_000),
+    subject: z.string().trim().min(1).max(160).optional(),
+    formId: z.string().uuid().nullable().optional(),
+  })
+  .strict();

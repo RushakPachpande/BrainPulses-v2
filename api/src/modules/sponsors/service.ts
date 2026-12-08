@@ -1,5 +1,6 @@
 import type { z } from 'zod';
 import { writeAudit } from '../../lib/audit.js';
+import { recordStaffAudit, staffSnapshot } from '../../lib/staff-audit.js';
 import { conflict, notFound } from '../../lib/errors.js';
 import { buildPage, listEnvelope, prismaCursorArgs } from '../../lib/pagination.js';
 import { prisma } from '../../lib/prisma.js';
@@ -88,6 +89,23 @@ export async function createSponsor(
     targetType: 'sponsor',
     targetId: row.id,
   });
+  const sponsorFields = ['id', 'organizationId', 'name', 'imageFileId', 'createdAt', 'updatedAt'];
+  await recordStaffAudit({
+    organizationId,
+    actorUserId,
+    action: 'sponsor.create',
+    targetType: 'sponsor',
+    targetId: row.id,
+    summary: `Created sponsor “${row.name}”.`,
+    ...staffSnapshot({
+      table: 'sponsors',
+      op: 'create',
+      id: row.id,
+      before: null,
+      after: row,
+      keys: sponsorFields,
+    }),
+  });
   return mapSponsor(row);
 }
 
@@ -121,6 +139,23 @@ export async function updateSponsor(
     targetType: 'sponsor',
     targetId: id,
   });
+  const sponsorFields = ['id', 'organizationId', 'name', 'imageFileId', 'createdAt', 'updatedAt'];
+  await recordStaffAudit({
+    organizationId,
+    actorUserId,
+    action: 'sponsor.update',
+    targetType: 'sponsor',
+    targetId: id,
+    summary: `Updated sponsor “${row.name}”.`,
+    ...staffSnapshot({
+      table: 'sponsors',
+      op: 'update',
+      id,
+      before: existing,
+      after: row,
+      keys: sponsorFields,
+    }),
+  });
   return mapSponsor(row);
 }
 
@@ -149,6 +184,23 @@ export async function deleteSponsor(organizationId: string, actorUserId: string,
     targetType: 'sponsor',
     targetId: id,
     metadata: { name: existing.name },
+  });
+  const sponsorFields = ['id', 'organizationId', 'name', 'imageFileId', 'createdAt', 'updatedAt'];
+  await recordStaffAudit({
+    organizationId,
+    actorUserId,
+    action: 'sponsor.delete',
+    targetType: 'sponsor',
+    targetId: id,
+    summary: `Deleted sponsor “${existing.name}”.`,
+    ...staffSnapshot({
+      table: 'sponsors',
+      op: 'delete',
+      id,
+      before: existing,
+      after: null,
+      keys: sponsorFields,
+    }),
   });
   return { deleted: true, name: existing.name };
 }

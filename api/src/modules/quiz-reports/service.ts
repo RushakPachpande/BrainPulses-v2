@@ -1,6 +1,7 @@
 import type { AccessLevel, MembershipRole } from '#prisma';
 import { activityStatusDisplay } from '../../lib/activity-status.js';
 import { writeAudit } from '../../lib/audit.js';
+import { recordStaffAudit } from '../../lib/staff-audit.js';
 import { badRequest, notFound } from '../../lib/errors.js';
 import { prisma } from '../../lib/prisma.js';
 import { parseQuizSettings } from '../../lib/quiz-settings.js';
@@ -764,6 +765,14 @@ export async function publishQuizResults(
     targetType: 'activity',
     targetId: activityId,
   });
+  await recordStaffAudit({
+    organizationId: organizationId,
+    actorUserId: actor.userId,
+    action: 'quiz.results_publish',
+    targetType: 'activity',
+    targetId: activityId,
+    summary: 'quiz.results_publish',
+  });
   return { resultsPublishedAt: now.toISOString() };
 }
 
@@ -802,6 +811,14 @@ export async function unpublishQuizResults(
     action: 'quiz.results_unpublish',
     targetType: 'activity',
     targetId: activityId,
+  });
+  await recordStaffAudit({
+    organizationId: organizationId,
+    actorUserId: actor.userId,
+    action: 'quiz.results_unpublish',
+    targetType: 'activity',
+    targetId: activityId,
+    summary: 'quiz.results_unpublish',
   });
   return { resultsPublishedAt: null as string | null };
 }

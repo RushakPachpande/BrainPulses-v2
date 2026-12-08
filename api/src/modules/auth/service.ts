@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Response } from 'express';
 import { env } from '../../config/env.js';
 import { writeAudit } from '../../lib/audit.js';
+import { recordStaffAudit } from '../../lib/staff-audit.js';
 import { unauthorized, forbidden, badRequest, conflict } from '../../lib/errors.js';
 import {
   signAccessToken,
@@ -17,6 +18,7 @@ import {
   issueRefreshToken,
   revokeAllRefreshForUser,
   revokeRefreshToken,
+  readRefreshSession,
   rotateRefreshToken,
 } from '../../lib/refresh-tokens.js';
 import {
@@ -73,7 +75,7 @@ async function issueSession(
     organization: { id: string; name: string; slug: string };
     user: { id: string; email: string; name: string; mustChangePassword: boolean };
   },
-  opts: { touchLastLogin?: boolean } = {},
+  opts: { touchLastLogin?: boolean; auditLogin?: boolean } = {},
 ) {
   const mustChangePassword = membership.user.mustChangePassword;
   const pwdEpoch = await getPasswordEpoch(membership.userId);
@@ -104,6 +106,17 @@ async function issueSession(
     });
   }
 
+  if (opts.auditLogin) {
+    await recordStaffAudit({
+      organizationId: membership.organizationId,
+      actorUserId: membership.userId,
+      action: 'user.login',
+      targetType: 'user',
+      targetId: membership.userId,
+      summary: `Signed in as ${membership.user.email}.`,
+    });
+  }
+
   return {
     accessToken,
     user: {
@@ -124,10 +137,16 @@ async function issueSession(
 
 export async function signIn(input: { email: string; password: string }, res: Response) {
   const user = await prisma.user.findUnique({ where: { email: input.email.toLowerCase() } });
-  if (!user || !user.isActive) throw unauthorized('Invalid email or password.');
+  if (!user || !user.isActive) {
+    if (user) await recordFailedSignIn(user.id, user.email);
+    throw unauthorized('Invalid email or password.');
+  }
 
   const ok = await verifyPassword(input.password, user.passwordHash);
-  if (!ok) throw unauthorized('Invalid email or password.');
+  if (!ok) {
+    await recordFailedSignIn(user.id, user.email);
+    throw unauthorized('Invalid email or password.');
+  }
 
   const memberships = await prisma.membership.findMany({
     where: { userId: user.id, isActive: true, organization: { isActive: true } },
@@ -142,7 +161,7 @@ export async function signIn(input: { email: string; password: string }, res: Re
   if (memberships.length === 1) {
     return {
       status: 'authenticated' as const,
-      session: await issueSession(res, memberships[0]!),
+      session: await issueSession(res, memberships[0]!, { auditLogin: true }),
     };
   }
 
@@ -151,7 +170,7 @@ export async function signIn(input: { email: string; password: string }, res: Re
   if (demoMembership) {
     return {
       status: 'authenticated' as const,
-      session: await issueSession(res, demoMembership),
+      session: await issueSession(res, demoMembership, { auditLogin: true }),
     };
   }
 
@@ -210,7 +229,7 @@ export async function selectOrganization(
 
   return {
     status: 'authenticated' as const,
-    session: await issueSession(res, membership),
+    session: await issueSession(res, membership, { auditLogin: true }),
   };
 }
 
@@ -274,9 +293,41 @@ export async function refresh(reqCookies: Record<string, string | undefined>, re
 
 export async function signOut(reqCookies: Record<string, string | undefined>, res: Response) {
   const raw = reqCookies[REFRESH_COOKIE];
-  if (raw) await revokeRefreshToken(raw);
+  if (raw) {
+    const session = await readRefreshSession(raw);
+    if (session) {
+      await recordStaffAudit({
+        organizationId: session.organizationId,
+        actorUserId: session.userId,
+        action: 'user.logout',
+        targetType: 'user',
+        targetId: session.userId,
+        summary: 'Signed out.',
+      });
+    }
+    await revokeRefreshToken(raw);
+  }
   clearRefreshCookie(res);
   return { ok: true };
+}
+
+async function recordFailedSignIn(userId: string, email: string) {
+  const memberships = await prisma.membership.findMany({
+    where: { userId, isActive: true },
+    select: { organizationId: true },
+  });
+  await Promise.all(
+    memberships.map((membership) =>
+      recordStaffAudit({
+        organizationId: membership.organizationId,
+        actorUserId: userId,
+        action: 'user.login_failed',
+        targetType: 'user',
+        targetId: userId,
+        summary: `Failed sign-in for ${email}.`,
+      }),
+    ),
+  );
 }
 
 export async function getSession(actor: {
@@ -380,6 +431,14 @@ export async function changeOwnPassword(
     targetType: 'user',
     targetId: user.id,
     metadata: { forced: wasForced },
+  });
+  await recordStaffAudit({
+    organizationId: actor.organizationId,
+    actorUserId: actor.userId,
+    action: 'user.password_change',
+    targetType: 'user',
+    targetId: user.id,
+    summary: 'user.password_change',
   });
 
   if (!wasForced) {

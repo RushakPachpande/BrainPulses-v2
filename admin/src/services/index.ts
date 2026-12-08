@@ -1404,3 +1404,69 @@ export async function getRegistration(
   if (!found) throw new Error('Registration not found');
   return found;
 }
+
+export type StaffAuditChange = { before: unknown; after: unknown };
+
+export type StaffAuditRow = {
+  id: string;
+  actorUserId: string;
+  actorName: string;
+  actorEmail: string;
+  actorRole: string;
+  action: string;
+  targetType: string;
+  targetId: string | null;
+  summary: string;
+  changes: Record<string, StaffAuditChange>;
+  reversible: boolean;
+  reason: string | null;
+  createdAt: string;
+  rollbackAvailable?: boolean;
+  rollbackBlock?: string | null;
+};
+
+export type StaffAuditQuery = {
+  page?: number;
+  limit?: number;
+  q?: string;
+  actorUserId?: string;
+  action?: string;
+  targetType?: string;
+  reversible?: '' | 'true' | 'false';
+  from?: string;
+  to?: string;
+};
+
+function staffAuditParams(query: StaffAuditQuery) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined && value !== '') params.set(key, String(value));
+  }
+  return params;
+}
+
+export async function getStaffAudit(query: StaffAuditQuery, signal?: AbortSignal) {
+  const params = staffAuditParams(query);
+  return apiRequest<{
+    data: StaffAuditRow[];
+    page: { page: number; limit: number; total: number; pageCount: number };
+  }>(`/api/staff-audit?${params.toString()}`, signal ? { signal } : undefined);
+}
+
+export async function getStaffAuditEvent(id: string, signal?: AbortSignal) {
+  return apiGetData<StaffAuditRow>(`/api/staff-audit/${id}`, { signal });
+}
+
+export async function exportStaffAudit(
+  format: 'csv' | 'xlsx' | 'pdf' | 'json' | 'xml' | 'html' | 'md',
+  query: StaffAuditQuery,
+) {
+  const params = staffAuditParams(query);
+  params.set('format', format);
+  const extension = format === 'xlsx' ? 'xlsx' : format;
+  await apiDownloadBlob(`/api/staff-audit/export?${params.toString()}`, `staff-audit.${extension}`);
+}
+
+export async function rollbackStaffAudit(id: string, confirmation: string) {
+  return apiPostData<{ rolledBack: boolean }>(`/api/staff-audit/${id}/rollback`, { confirmation });
+}

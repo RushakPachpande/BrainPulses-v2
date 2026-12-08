@@ -1,5 +1,6 @@
 import type { z } from 'zod';
 import { writeAudit } from '../../lib/audit.js';
+import { recordStaffAudit, staffSnapshot } from '../../lib/staff-audit.js';
 import { badRequest, conflict, notFound } from '../../lib/errors.js';
 import { buildPage, listEnvelope, prismaCursorArgs } from '../../lib/pagination.js';
 import { prisma } from '../../lib/prisma.js';
@@ -124,6 +125,31 @@ export async function createContest(
     targetType: 'contest',
     targetId: row.id,
   });
+  await recordStaffAudit({
+    organizationId,
+    actorUserId,
+    action: 'contest.create',
+    targetType: 'contest',
+    targetId: row.id,
+    summary: `Created contest “${row.name}”.`,
+    ...staffSnapshot({
+      table: 'contests',
+      op: 'create',
+      id: row.id,
+      before: null,
+      after: row,
+      keys: [
+        'id',
+        'organizationId',
+        'sponsorId',
+        'name',
+        'description',
+        'imageFileId',
+        'createdAt',
+        'updatedAt',
+      ],
+    }),
+  });
   return mapContest(row);
 }
 
@@ -171,15 +197,38 @@ export async function updateContest(
     targetType: 'contest',
     targetId: id,
   });
+  await recordStaffAudit({
+    organizationId,
+    actorUserId,
+    action: 'contest.update',
+    targetType: 'contest',
+    targetId: id,
+    summary: `Updated contest “${row.name}”.`,
+    ...staffSnapshot({
+      table: 'contests',
+      op: 'update',
+      id,
+      before: existing,
+      after: row,
+      keys: [
+        'id',
+        'organizationId',
+        'sponsorId',
+        'name',
+        'description',
+        'imageFileId',
+        'createdAt',
+        'updatedAt',
+      ],
+    }),
+  });
   return mapContest(row);
 }
 
 export async function deleteContest(organizationId: string, actorUserId: string, id: string) {
   const existing = await prisma.contest.findFirst({
     where: { organizationId, id },
-    select: {
-      id: true,
-      name: true,
+    include: {
       _count: { select: { activities: true } },
       registrationForm: { select: { id: true } },
     },
@@ -207,6 +256,31 @@ export async function deleteContest(organizationId: string, actorUserId: string,
     targetType: 'contest',
     targetId: id,
     metadata: { name: existing.name },
+  });
+  await recordStaffAudit({
+    organizationId,
+    actorUserId,
+    action: 'contest.delete',
+    targetType: 'contest',
+    targetId: id,
+    summary: `Deleted contest “${existing.name}”.`,
+    ...staffSnapshot({
+      table: 'contests',
+      op: 'delete',
+      id,
+      before: existing,
+      after: null,
+      keys: [
+        'id',
+        'organizationId',
+        'sponsorId',
+        'name',
+        'description',
+        'imageFileId',
+        'createdAt',
+        'updatedAt',
+      ],
+    }),
   });
   return { deleted: true, name: existing.name };
 }

@@ -1,5 +1,6 @@
 import { Prisma } from '#prisma';
 import { writeAudit } from '../../lib/audit.js';
+import { recordStaffAudit } from '../../lib/staff-audit.js';
 import { invalidateDashboard } from '../../lib/cache.js';
 import { AppError, badRequest, conflict, forbidden, notFound } from '../../lib/errors.js';
 import { prisma } from '../../lib/prisma.js';
@@ -1575,6 +1576,14 @@ export async function disqualifyAttempt(
     targetType: 'attempt',
     targetId: attemptId,
   });
+  await recordStaffAudit({
+    organizationId: organizationId,
+    actorUserId: actorUserId,
+    action: 'attempt.disqualify',
+    targetType: 'attempt',
+    targetId: attemptId,
+    summary: 'attempt.disqualify',
+  });
   await invalidateDashboard(organizationId);
   return mapAttempt(updated, { activityKind: 'quiz' });
 }
@@ -1628,6 +1637,14 @@ export async function requalifyAttempt(
     targetType: 'attempt',
     targetId: attemptId,
   });
+  await recordStaffAudit({
+    organizationId: organizationId,
+    actorUserId: actorUserId,
+    action: 'attempt.requalify',
+    targetType: 'attempt',
+    targetId: attemptId,
+    summary: 'attempt.requalify',
+  });
   await invalidateDashboard(organizationId);
   return mapAttempt(updated, { activityKind: 'quiz' });
 }
@@ -1667,6 +1684,14 @@ export async function grantReattempt(
     action: 'reattempt.grant',
     targetType: 'reattempt_grant',
     targetId: grant.id,
+  });
+  await recordStaffAudit({
+    organizationId: organizationId,
+    actorUserId: actorUserId,
+    action: 'reattempt.grant',
+    targetType: 'reattempt_grant',
+    targetId: grant.id,
+    summary: 'reattempt.grant',
   });
 
   return {
@@ -1755,6 +1780,14 @@ export async function deleteAttemptAdmin(
       participantName: existing.participant.name,
       activityName: existing.activity.name,
     },
+  });
+  await recordStaffAudit({
+    organizationId: organizationId,
+    actorUserId: actor.userId,
+    action: 'attempt.delete',
+    targetType: 'attempt',
+    targetId: attemptId,
+    summary: 'attempt.delete',
   });
   await invalidateDashboard(organizationId);
 

@@ -63,6 +63,12 @@ const EmailAccountsPage = lazy(() =>
 const EmailTemplatesPage = lazy(() =>
   import('@/pages/settings-email-templates').then((m) => ({ default: m.EmailTemplatesPage })),
 );
+const AuditLogPage = lazy(() =>
+  import('@/pages/audit-log').then((m) => ({ default: m.AuditLogPage })),
+);
+const AuditLogDetailPage = lazy(() =>
+  import('@/pages/audit-log-detail').then((m) => ({ default: m.AuditLogDetailPage })),
+);
 
 function SuspenseOutlet() {
   return (
@@ -209,6 +215,10 @@ export function AppRoutes() {
           <Route path="settings" element={<GeneralSettingsPage />} />
           <Route path="settings/email-accounts" element={<EmailAccountsPage />} />
           <Route path="settings/templates" element={<EmailTemplatesPage />} />
+          <Route element={<RequireAccess gate={{ type: 'superAdmin' }} />}>
+            <Route path="settings/audit-log" element={<AuditLogPage />} />
+            <Route path="settings/audit-log/:auditId" element={<AuditLogDetailPage />} />
+          </Route>
           <Route path="settings/participant-portal" element={<Navigate to="/settings" replace />} />
           <Route path="settings/student-portal" element={<Navigate to="/settings" replace />} />
           <Route path="*" element={<Navigate to="/dashboard" replace />} />

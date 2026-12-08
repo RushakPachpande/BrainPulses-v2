@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -55,6 +55,7 @@ import {
   createEmailTemplate,
   deleteEmailTemplate,
   listEmailTemplates,
+  sendEmailTemplateTest,
   updateEmailTemplate,
   type EmailTemplate,
 } from '@/services/email-templates';
@@ -247,13 +248,18 @@ function TemplateEditorDialog({
   onOpenChange: (open: boolean) => void;
   onSaved: () => Promise<void>;
 }) {
+  const auth = useAuth();
+  const testToId = useId();
   const fileRef = useRef<HTMLInputElement>(null);
   const sourceRef = useRef<HTMLTextAreaElement>(null);
   const [name, setName] = useState('');
   const [html, setHtml] = useState('');
   const [formId, setFormId] = useState('');
   const [busy, setBusy] = useState(false);
+  const [sendingTest, setSendingTest] = useState(false);
   const [preview, setPreview] = useState(false);
+  const signedInEmail = auth.status === 'authenticated' ? auth.user.email : '';
+  const [testTo, setTestTo] = useState(signedInEmail);
 
   useEffect(() => {
     if (!open) return;
@@ -261,7 +267,8 @@ function TemplateEditorDialog({
     setHtml(initial?.html ?? '');
     setFormId('');
     setPreview(false);
-  }, [open, initial]);
+    setTestTo(signedInEmail);
+  }, [open, initial, signedInEmail]);
 
   const formQuery = useQuery({
     queryKey: ['admin', 'contest-form', formId, 'variables'],
@@ -297,6 +304,32 @@ function TemplateEditorDialog({
     setHtml(text);
     if (!name.trim()) {
       setName(file.name.replace(/\.html?$/i, '') || 'Untitled template');
+    }
+  }
+
+  async function onTest() {
+    const to = testTo.trim();
+    if (!to) {
+      toast.error('Enter an email address for the test.');
+      return;
+    }
+    if (!html.trim()) {
+      toast.error('Add the email HTML before sending a test.');
+      return;
+    }
+    setSendingTest(true);
+    try {
+      await sendEmailTemplateTest({
+        to,
+        html,
+        subject: name.trim() ? `Test: ${name.trim()}`.slice(0, 160) : 'Template test',
+        formId: formId || null,
+      });
+      toast.success(`Test email sent to ${to}.`);
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : 'Could not send the test.');
+    } finally {
+      setSendingTest(false);
     }
   }
 
@@ -474,6 +507,35 @@ function TemplateEditorDialog({
               className="h-80 w-full rounded-lg border border-border bg-white"
             />
           ) : null}
+
+          <Field>
+            <FieldLabel htmlFor={testToId}>Send test to</FieldLabel>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Input
+                id={testToId}
+                type="email"
+                autoComplete="email"
+                value={testTo}
+                disabled={sendingTest}
+                placeholder="name@example.com"
+                className="min-w-0 flex-1"
+                onChange={(event) => setTestTo(event.target.value)}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full shrink-0 sm:w-auto"
+                disabled={sendingTest || busy || !testTo.trim() || !html.trim()}
+                onClick={() => void onTest()}
+              >
+                Send test
+              </Button>
+            </div>
+            <p className="text-sm text-muted-foreground">
+              Sends this HTML from the default mailbox with sample values. Choose a form above to
+              use that form's contest, sponsor, and activities.
+            </p>
+          </Field>
         </div>
 
         <DialogFooter>

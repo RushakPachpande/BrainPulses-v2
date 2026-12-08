@@ -1,5 +1,6 @@
 import { Prisma } from '#prisma';
 import { writeAudit } from '../../lib/audit.js';
+import { recordStaffAudit, staffSnapshot } from '../../lib/staff-audit.js';
 import { badRequest, conflict, forbidden, notFound } from '../../lib/errors.js';
 import { buildPage, listEnvelope, prismaCursorArgs } from '../../lib/pagination.js';
 import { hashPassword } from '../../lib/password.js';
@@ -139,6 +140,14 @@ export async function inviteUser(
       targetId: membership.id,
       metadata: { email },
     });
+    await recordStaffAudit({
+      organizationId: organizationId,
+      actorUserId: actorUserId,
+      action: 'user.invite',
+      targetType: 'membership',
+      targetId: membership.id,
+      summary: 'user.invite',
+    });
 
     return mapMembership(membership);
   } catch (err) {
@@ -234,6 +243,44 @@ export async function updateMembership(
       targetId: membershipId,
       metadata: input,
     });
+    const profileChanged = input.name !== undefined || nextEmail !== undefined;
+    await recordStaffAudit({
+      organizationId,
+      actorUserId,
+      action: 'user.update',
+      targetType: 'membership',
+      targetId: membershipId,
+      summary: `Updated user ${membership.user.email}.`,
+      ...(profileChanged
+        ? {
+            changes: {
+              ...(input.name !== undefined
+                ? { name: { before: existing.user.name, after: membership.user.name } }
+                : {}),
+              ...(nextEmail !== undefined
+                ? { email: { before: existing.user.email, after: membership.user.email } }
+                : {}),
+            },
+          }
+        : staffSnapshot({
+            table: 'memberships',
+            op: 'update',
+            id: membershipId,
+            before: existing,
+            after: membership,
+            keys: [
+              'id',
+              'organizationId',
+              'userId',
+              'role',
+              'assessmentAccess',
+              'quizAccess',
+              'isActive',
+              'createdAt',
+              'updatedAt',
+            ],
+          })),
+    });
 
     return mapMembership(membership);
   } catch (err) {
@@ -301,6 +348,14 @@ export async function resetMembershipPassword(
     targetId: existing.userId,
     metadata: { membershipId, mustChangePassword, self },
   });
+  await recordStaffAudit({
+    organizationId: organizationId,
+    actorUserId: actorUserId,
+    action: 'user.password_reset',
+    targetType: 'user',
+    targetId: existing.userId,
+    summary: 'user.password_reset',
+  });
 
   return { ok: true as const, self };
 }
@@ -356,6 +411,14 @@ export async function deleteUserCompletely(
     targetType: 'user',
     targetId: userId,
     metadata: { email, membershipId },
+  });
+  await recordStaffAudit({
+    organizationId: organizationId,
+    actorUserId: actorUserId,
+    action: 'user.delete',
+    targetType: 'user',
+    targetId: userId,
+    summary: 'user.delete',
   });
 
   return { deleted: true, email };

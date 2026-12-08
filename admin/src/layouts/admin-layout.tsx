@@ -104,6 +104,7 @@ const nav: NavGroupItem[] = [
       { to: '/settings/email-accounts', label: 'Email accounts', end: true },
       { to: '/settings/templates', label: 'Templates', end: true },
       { to: '/users', label: 'Users', end: true },
+      { to: '/settings/audit-log', label: 'Audit log', end: false },
     ],
   },
 ];
@@ -466,9 +467,20 @@ export function AdminLayout() {
             <SidebarGroup>
               <SidebarGroupContent>
                 <SidebarMenu className="gap-2 group-data-[collapsible=icon]:items-center">
-                  {nav.map((item) => (
-                    <NavItem key={item.to} item={item} pathname={pathname} />
-                  ))}
+                  {nav.map((item) => {
+                    const visible =
+                      auth.status === 'authenticated' && auth.membership.role === 'super_admin'
+                        ? item
+                        : item.to === '/settings'
+                          ? {
+                              ...item,
+                              children: item.children?.filter(
+                                (child) => child.to !== '/settings/audit-log',
+                              ),
+                            }
+                          : item;
+                    return <NavItem key={item.to} item={visible} pathname={pathname} />;
+                  })}
                 </SidebarMenu>
               </SidebarGroupContent>
             </SidebarGroup>

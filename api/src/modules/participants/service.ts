@@ -1,5 +1,6 @@
 import { Prisma } from '#prisma';
 import { writeAudit } from '../../lib/audit.js';
+import { recordStaffAudit, staffSnapshot } from '../../lib/staff-audit.js';
 import { invalidateDashboard } from '../../lib/cache.js';
 import { nextHumanCode } from '../../lib/codes.js';
 import { AppError, conflict, notFound } from '../../lib/errors.js';
@@ -20,6 +21,23 @@ import type {
   participantListQuerySchema,
   updateParticipantSchema,
 } from './schema.js';
+
+const participantFields = [
+  'id',
+  'organizationId',
+  'code',
+  'name',
+  'firstName',
+  'lastName',
+  'email',
+  'phone',
+  'course',
+  'city',
+  'cohort',
+  'isActive',
+  'createdAt',
+  'updatedAt',
+];
 
 function mapParticipant(s: {
   id: string;
@@ -123,6 +141,22 @@ export async function createParticipant(
       targetType: 'participant',
       targetId: participant.id,
     });
+    await recordStaffAudit({
+      organizationId,
+      actorUserId,
+      action: 'participant.create',
+      targetType: 'participant',
+      targetId: participant.id,
+      summary: `Created participant “${participant.name}”.`,
+      ...staffSnapshot({
+        table: 'participants',
+        op: 'create',
+        id: participant.id,
+        before: null,
+        after: participant,
+        keys: participantFields,
+      }),
+    });
     await invalidateDashboard(organizationId);
     return mapParticipant(participant);
   } catch (err) {
@@ -168,6 +202,22 @@ export async function updateParticipant(
       targetType: 'participant',
       targetId: id,
     });
+    await recordStaffAudit({
+      organizationId,
+      actorUserId,
+      action: 'participant.update',
+      targetType: 'participant',
+      targetId: id,
+      summary: `Updated participant “${participant.name}”.`,
+      ...staffSnapshot({
+        table: 'participants',
+        op: 'update',
+        id,
+        before: existing,
+        after: participant,
+        keys: participantFields,
+      }),
+    });
     await invalidateDashboard(organizationId);
     return mapParticipant(participant);
   } catch (err) {
@@ -205,6 +255,14 @@ async function setParticipantsActive(
     targetType: 'participant',
     metadata: { ids, updated: result.count },
   });
+  await recordStaffAudit({
+    organizationId,
+    actorUserId,
+    action,
+    targetType: 'participant',
+    summary: `${isActive ? 'Activated' : 'Deactivated'} ${result.count} participants.`,
+    changes: { ids: { before: null, after: ids }, updated: { before: null, after: result.count } },
+  });
   await invalidateDashboard(organizationId);
   return { updated: result.count };
 }
@@ -234,7 +292,6 @@ export async function activateParticipants(
 export async function deleteParticipant(organizationId: string, actorUserId: string, id: string) {
   const existing = await prisma.participant.findFirst({
     where: { organizationId, id },
-    select: { id: true, email: true, name: true, code: true },
   });
   if (!existing) throw notFound('Participant not found.');
 
@@ -247,6 +304,22 @@ export async function deleteParticipant(organizationId: string, actorUserId: str
     targetType: 'participant',
     targetId: id,
     metadata: { email: existing.email, code: existing.code, name: existing.name },
+  });
+  await recordStaffAudit({
+    organizationId,
+    actorUserId,
+    action: 'participant.delete',
+    targetType: 'participant',
+    targetId: id,
+    summary: `Deleted participant “${existing.name}”.`,
+    ...staffSnapshot({
+      table: 'participants',
+      op: 'delete',
+      id,
+      before: existing,
+      after: null,
+      keys: participantFields,
+    }),
   });
   await invalidateDashboard(organizationId);
   return { deleted: true, email: existing.email };
@@ -430,6 +503,17 @@ export async function importParticipantsFile(
     action: 'participant.import',
     targetType: 'participant',
     metadata: { created, issues: issues.length, ignoredColumns },
+  });
+  await recordStaffAudit({
+    organizationId,
+    actorUserId,
+    action: 'participant.import',
+    targetType: 'participant',
+    summary: `Imported ${created} participants.`,
+    changes: {
+      created: { before: null, after: created },
+      issues: { before: null, after: issues.length },
+    },
   });
 
   return { created, issues, ignoredColumns };
