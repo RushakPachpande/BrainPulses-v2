@@ -48,7 +48,12 @@ import {
   SYSTEM_VARIABLE_KEYS,
   variableGroupsForFields,
 } from '@/lib/email-variables';
-import { emailNeedsNewTab, fillTemplatePreview, openEmailPreviewTab } from '@/lib/email-preview';
+import {
+  emailNeedsNewTab,
+  fillTemplatePreview,
+  openEmailPreviewTab,
+  prepareEmailPreviewHtml,
+} from '@/lib/email-preview';
 import { adminQueryKeys } from '@/lib/query-keys';
 import { getContestForm, getContestFormOverview } from '@/services/contest-forms';
 import {
@@ -257,7 +262,7 @@ function TemplateEditorDialog({
   const [formId, setFormId] = useState('');
   const [busy, setBusy] = useState(false);
   const [sendingTest, setSendingTest] = useState(false);
-  const [preview, setPreview] = useState(false);
+  const [previewHtml, setPreviewHtml] = useState<string | null>(null);
   const signedInEmail = auth.status === 'authenticated' ? auth.user.email : '';
   const [testTo, setTestTo] = useState(signedInEmail);
 
@@ -266,7 +271,7 @@ function TemplateEditorDialog({
     setName(initial?.name ?? '');
     setHtml(initial?.html ?? '');
     setFormId('');
-    setPreview(false);
+    setPreviewHtml(null);
     setTestTo(signedInEmail);
   }, [open, initial, signedInEmail]);
 
@@ -441,6 +446,10 @@ function TemplateEditorDialog({
               type="button"
               variant="outline"
               onClick={() => {
+                if (previewHtml) {
+                  setPreviewHtml(null);
+                  return;
+                }
                 const filled = fillTemplatePreview(
                   html,
                   formQuery.data
@@ -458,14 +467,14 @@ function TemplateEditorDialog({
                   void openEmailPreviewTab(filled).then((opened) => {
                     if (!opened) toast.error('Allow pop-ups to preview this email.');
                   });
-                  setPreview(false);
+                  setPreviewHtml(null);
                   return;
                 }
-                setPreview((current) => !current);
+                void prepareEmailPreviewHtml(filled).then(setPreviewHtml);
               }}
             >
               <EyeIcon data-icon="inline-start" />
-              {preview ? 'Hide preview' : 'Preview'}
+              {previewHtml ? 'Hide preview' : 'Preview'}
             </Button>
           </div>
 
@@ -499,11 +508,11 @@ function TemplateEditorDialog({
             </p>
           ) : null}
 
-          {preview ? (
+          {previewHtml ? (
             <iframe
               title="Template preview"
               sandbox=""
-              srcDoc={html}
+              srcDoc={previewHtml}
               className="h-80 w-full rounded-lg border border-border bg-white"
             />
           ) : null}

@@ -12,6 +12,7 @@ import {
   TrashIcon,
   UserXIcon,
 } from 'lucide-react';
+import { suppressRecordOpen } from '@/components/record-open';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -115,7 +116,7 @@ function ActionMenuItem({ item }: { item: RowActionItem }) {
   if (item.target.to) {
     return (
       <DropdownMenuItem asChild variant={variant} className="min-h-11">
-        <Link to={item.target.to} onClick={item.target.onClick}>
+        <Link to={item.target.to} onPointerDown={suppressRecordOpen} onClick={item.target.onClick}>
           <Icon aria-hidden="true" />
           {item.label}
         </Link>
@@ -126,6 +127,7 @@ function ActionMenuItem({ item }: { item: RowActionItem }) {
     <DropdownMenuItem
       variant={variant}
       className="min-h-11"
+      onPointerDown={suppressRecordOpen}
       onSelect={() => item.target.onClick?.()}
     >
       <Icon aria-hidden="true" />

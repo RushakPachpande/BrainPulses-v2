@@ -1,6 +1,7 @@
 import { useId } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
+import { recordOpenSuppressed } from '@/components/record-open';
 import { SortHeader } from '@/components/sort-header';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -86,10 +87,11 @@ function rowKeyDown<Row>(event: KeyboardEvent, row: Row, onRowOpen?: (row: Row) 
 }
 
 function clickOpensRow(event: { target: EventTarget | null }) {
+  if (recordOpenSuppressed()) return false;
   const target = event.target;
   if (!(target instanceof Element)) return false;
   return !target.closest(
-    'a, button, input, textarea, select, label, [role="checkbox"], [data-slot="record-actions"]',
+    'a, button, input, textarea, select, label, [role="checkbox"], [role="menuitem"], [role="menu"], [data-slot="record-actions"], [data-slot="dropdown-menu-content"]',
   );
 }
 

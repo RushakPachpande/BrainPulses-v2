@@ -104,7 +104,7 @@ const THANK_YOU_ISSUE_FIELDS = [
 const FORM_ISSUE_FIELDS = ['opensAt', 'closesAt', 'seats'];
 
 type Panel = 'palette' | 'canvas' | 'settings';
-type SettingsTab = 'field' | 'form' | 'thanks';
+type PageTab = 'form' | 'thanks';
 
 export function ContestFormBuilder({
   fields,
@@ -142,7 +142,7 @@ export function ContestFormBuilder({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [backup, setBackup] = useState<FormField | null>(null);
   const [localIssue, setLocalIssue] = useState('');
-  const [tab, setTab] = useState<SettingsTab>('field');
+  const [pageTab, setPageTab] = useState<PageTab>('form');
   const [panel, setPanel] = useState<Panel>('canvas');
   const [query, setQuery] = useState('');
   const debouncedQuery = useDebouncedValue(query);
@@ -161,11 +161,9 @@ export function ContestFormBuilder({
 
   useEffect(() => {
     if (THANK_YOU_ISSUE_FIELDS.some((field) => issues[field])) {
-      setTab('thanks');
-      setPanel('settings');
+      setPageTab('thanks');
     } else if (FORM_ISSUE_FIELDS.some((field) => issues[field])) {
-      setTab('form');
-      setPanel('settings');
+      setPageTab('form');
     }
   }, [issues]);
 
@@ -175,7 +173,6 @@ export function ContestFormBuilder({
 
   async function select(id: string) {
     if (id === selectedId) {
-      setTab('field');
       setPanel('settings');
       return;
     }
@@ -193,7 +190,6 @@ export function ContestFormBuilder({
     setSelectedId(id);
     setBackup(next ? structuredClone(next) : null);
     setLocalIssue('');
-    setTab('field');
     setPanel('settings');
   }
 
@@ -203,7 +199,6 @@ export function ContestFormBuilder({
     setSelectedId(id);
     setBackup(added ? structuredClone(added) : null);
     setLocalIssue('');
-    setTab('field');
     setPanel('settings');
   }
 
@@ -311,11 +306,34 @@ export function ContestFormBuilder({
         ))}
       </div>
 
-      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[17.5rem_minmax(0,1fr)_22rem] 2xl:grid-cols-[18.5rem_minmax(0,1fr)_25rem]">
+      <Tabs value={pageTab} onValueChange={(value) => setPageTab(value as PageTab)}>
+        <TabsList className="grid h-auto! w-full grid-cols-1 group-data-horizontal/tabs:h-auto! sm:grid-cols-2">
+          <TabsTrigger
+            value="form"
+            className="h-11! min-h-11 w-full flex-none px-2 whitespace-normal"
+          >
+            Form Settings
+          </TabsTrigger>
+          <TabsTrigger
+            value="thanks"
+            className="h-11! min-h-11 w-full flex-none px-2 whitespace-normal"
+          >
+            Thank You Message
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent value="form" className="mt-3">
+          {formSettings}
+        </TabsContent>
+        <TabsContent value="thanks" className="mt-3">
+          <ContestFormThankYouPanel value={thankYou} issues={issues} onChange={onThankYou} />
+        </TabsContent>
+      </Tabs>
+
+      <div className="grid grid-cols-1 items-stretch gap-4 xl:grid-cols-[17.5rem_minmax(0,1fr)_22rem] 2xl:grid-cols-[18.5rem_minmax(0,1fr)_25rem]">
         <section
           aria-label="Add fields"
           className={cn(
-            'min-w-0 rounded-xl border border-border bg-card p-3 xl:sticky xl:top-4 xl:block xl:max-h-[calc(100dvh-2rem)] xl:overflow-y-auto',
+            'min-w-0 rounded-xl border border-border bg-card p-3 xl:block xl:h-full',
             panel === 'palette' ? 'block' : 'hidden',
           )}
         >
@@ -426,14 +444,7 @@ export function ContestFormBuilder({
                   </p>
                 </div>
                 {formSettings ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => {
-                      setTab('form');
-                      setPanel('settings');
-                    }}
-                  >
+                  <Button type="button" variant="outline" onClick={() => setPageTab('form')}>
                     <Settings2Icon data-icon="inline-start" />
                     Form settings
                   </Button>
@@ -518,66 +529,39 @@ export function ContestFormBuilder({
         </section>
 
         <section
-          aria-label="Settings"
+          aria-label="Field settings"
           className={cn(
-            'min-w-0 rounded-xl border border-border bg-card p-3 xl:sticky xl:top-4 xl:block xl:max-h-[calc(100dvh-2rem)] xl:overflow-y-auto',
+            'min-w-0 rounded-xl border border-border bg-card p-3 xl:block xl:h-full',
             panel === 'settings' ? 'block' : 'hidden',
           )}
         >
-          <Tabs value={tab} onValueChange={(value) => setTab(value as SettingsTab)}>
-            <TabsList className="grid h-auto w-full grid-cols-3 group-data-horizontal/tabs:h-auto">
-              <TabsTrigger
-                value="field"
-                className="min-h-11 px-1 text-center leading-snug whitespace-normal"
-              >
-                Field Settings
-              </TabsTrigger>
-              <TabsTrigger
-                value="form"
-                className="min-h-11 px-1 text-center leading-snug whitespace-normal"
-              >
-                Form Settings
-              </TabsTrigger>
-              <TabsTrigger
-                value="thanks"
-                className="min-h-11 px-1 text-center leading-snug whitespace-normal"
-              >
-                Thank You Message
-              </TabsTrigger>
-            </TabsList>
-            <TabsContent value="field" className="mt-3">
-              <ContestFormFieldSettings
-                field={selected}
-                issue={localIssue || (selected ? issues[selected.id] : undefined)}
-                rules={rules}
-                coreUnlocked={coreUnlocked}
-                dirty={dirty}
-                canMoveUp={customIndex > 0}
-                canMoveDown={customIndex >= 0 && customIndex < custom.length - 1}
-                onChange={(next) => {
-                  setLocalIssue('');
-                  replace(next);
-                }}
-                onSave={onSaveField}
-                onCancel={() => {
-                  if (backup) replace(backup);
-                  setLocalIssue('');
-                }}
-                onUnlock={onUnlockCore}
-                onMove={(direction) =>
-                  selected && onFields(moveCustomField(fields, selected.id, direction))
-                }
-                onDuplicate={() => selected && duplicate(selected)}
-                onDelete={() => selected && remove(selected)}
-              />
-            </TabsContent>
-            <TabsContent value="form" className="mt-3">
-              {formSettings}
-            </TabsContent>
-            <TabsContent value="thanks" className="mt-3">
-              <ContestFormThankYouPanel value={thankYou} issues={issues} onChange={onThankYou} />
-            </TabsContent>
-          </Tabs>
+          <h2 className="font-semibold">Field settings</h2>
+          <div className="mt-3">
+            <ContestFormFieldSettings
+              field={selected}
+              issue={localIssue || (selected ? issues[selected.id] : undefined)}
+              rules={rules}
+              coreUnlocked={coreUnlocked}
+              dirty={dirty}
+              canMoveUp={customIndex > 0}
+              canMoveDown={customIndex >= 0 && customIndex < custom.length - 1}
+              onChange={(next) => {
+                setLocalIssue('');
+                replace(next);
+              }}
+              onSave={onSaveField}
+              onCancel={() => {
+                if (backup) replace(backup);
+                setLocalIssue('');
+              }}
+              onUnlock={onUnlockCore}
+              onMove={(direction) =>
+                selected && onFields(moveCustomField(fields, selected.id, direction))
+              }
+              onDuplicate={() => selected && duplicate(selected)}
+              onDelete={() => selected && remove(selected)}
+            />
+          </div>
         </section>
       </div>
     </DndContext>

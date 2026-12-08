@@ -25,7 +25,11 @@ import { adminQueryKeys } from '@/lib/query-keys';
 import { useOrgId } from '@/hooks/use-org-id';
 import { listEmailAccounts } from '@/services/email-accounts';
 import { listEmailTemplates } from '@/services/email-templates';
-import { emailNeedsNewTab, openEmailPreviewTab } from '@/lib/email-preview';
+import {
+  emailNeedsNewTab,
+  openEmailPreviewTab,
+  prepareEmailPreviewHtml,
+} from '@/lib/email-preview';
 import { previewContestEmail, sendContestEmailTest } from '@/services/contest-forms';
 
 const NONE = '__default__';
@@ -92,13 +96,14 @@ export function RegistrationEmailCard({
   }, [designed, preview]);
 
   async function showPreview(html: string) {
+    const prepared = await prepareEmailPreviewHtml(html);
     if (emailNeedsNewTab(html)) {
-      const opened = await openEmailPreviewTab(html);
+      const opened = await openEmailPreviewTab(prepared);
       if (!opened) toast.error('Allow pop-ups to preview this email.');
       setPreview(null);
       return;
     }
-    setPreview(html);
+    setPreview(prepared);
   }
 
   async function onPreview() {

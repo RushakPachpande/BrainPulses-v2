@@ -30,24 +30,45 @@ function cidFor(fileId: string): string {
   return `img-${fileId}`;
 }
 
+const IMG_TAG = /<img\b([^>]*?)\/?>/gi;
+const LAYOUT_ATTRS = ['width', 'height', 'style', 'align', 'border', 'class'] as const;
+
+function readAttr(rest: string, name: string): string | null {
+  const match = rest.match(new RegExp(`(?:^|\\s)${name}\\s*=\\s*"([^"]*)"`, 'i'));
+  return match?.[1] ?? null;
+}
+
+function layoutAttrs(rest: string): string {
+  return LAYOUT_ATTRS.flatMap((name) => {
+    const value = readAttr(rest, name);
+    if (!value) return [];
+    return [` ${name}="${value.replaceAll('"', '')}"`];
+  }).join('');
+}
+
+/** Replace any stored file image, whatever order its attributes are in. */
+function rewriteStoredImages(html: string, srcFor: (fileId: string) => string | null): string {
+  return sanitizeEmailHtml(html).replace(IMG_TAG, (match, rest: string) => {
+    const fileId = readAttr(rest, 'data-file-id');
+    if (!fileId) return match;
+    const src = srcFor(fileId);
+    if (!src) return match;
+    const alt = (readAttr(rest, 'alt') ?? '').replaceAll('"', '');
+    return `<img${layoutAttrs(rest)} src="${src}" alt="${alt}">`;
+  });
+}
+
 export function htmlWithCid(html: string): string {
-  return sanitizeEmailHtml(html).replace(
-    /<img data-file-id="([^"]+)" alt="([^"]*)">/g,
-    (_match, fileId: string, alt: string) => `<img src="cid:${cidFor(fileId)}" alt="${alt}">`,
-  );
+  return rewriteStoredImages(html, (fileId) => `cid:${cidFor(fileId)}`);
 }
 
 function htmlWithData(html: string, images: OutboundImage[]): string {
-  const byId = new Map(images.map((image) => [image.fileId, image]));
-  return sanitizeEmailHtml(html).replace(
-    /<img data-file-id="([^"]+)" alt="([^"]*)">/g,
-    (match, fileId: string, alt: string) => {
-      const image = byId.get(fileId);
-      if (!image) return match;
-      const b64 = image.bytes.toString('base64');
-      return `<img src="data:${image.mimeType};base64,${b64}" alt="${alt}">`;
-    },
-  );
+  const byId = new Map(images.map((image) => [image.fileId.toLowerCase(), image]));
+  return rewriteStoredImages(html, (fileId) => {
+    const image = byId.get(fileId.toLowerCase());
+    if (!image) return null;
+    return `data:${image.mimeType};base64,${image.bytes.toString('base64')}`;
+  });
 }
 
 function encodeMime(message: OutboundMessage): string {

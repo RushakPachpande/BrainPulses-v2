@@ -20,7 +20,11 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { confirmSensitiveDelete, useConfirm } from '@/components/use-confirm';
-import { emailNeedsNewTab, openEmailPreviewTab } from '@/lib/email-preview';
+import {
+  emailNeedsNewTab,
+  openEmailPreviewTab,
+  prepareEmailPreviewHtml,
+} from '@/lib/email-preview';
 import { ContestFormShareCard } from '@/components/contest-form-share-card';
 import { ListPageSkeleton } from '@/components/loading-skeletons';
 import { ResponsiveRecords, type RecordColumn } from '@/components/responsive-records';
@@ -700,12 +704,13 @@ function RegistrationEmailSummary({ form }: { form: ContestFormRecord }) {
     setBusy(true);
     try {
       const rendered = await previewContestEmail(form.id, copy);
+      const prepared = await prepareEmailPreviewHtml(rendered.html);
       if (emailNeedsNewTab(rendered.html)) {
-        const opened = await openEmailPreviewTab(rendered.html);
+        const opened = await openEmailPreviewTab(prepared);
         if (!opened) toast.error('Allow pop-ups to preview this email.');
         setPreview(null);
       } else {
-        setPreview(rendered.html);
+        setPreview(prepared);
       }
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : 'Could not preview the email.');

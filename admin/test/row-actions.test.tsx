@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { recordOpenSuppressed } from '@/components/record-open';
 import { RowActions } from '@/components/row-actions';
 
 describe('row actions', () => {
@@ -24,6 +25,7 @@ describe('row actions', () => {
     expect(remove).toHaveAttribute('data-variant', 'destructive');
     await user.click(remove);
     expect(onRemove).toHaveBeenCalledOnce();
+    expect(recordOpenSuppressed()).toBe(true);
   });
 
   it('keeps a single action as a button', () => {

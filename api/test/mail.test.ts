@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { decryptSecret, encryptSecret } from '../src/lib/secret-box.js';
 import { sanitizeEmailHtml, emailImageFileIds } from '../src/modules/mail/html.js';
+import { htmlWithCid } from '../src/modules/mail/send.js';
 import { chooseTemplate } from '../src/modules/mail/deliver.js';
 import {
   assertKnownPlaceholders,
@@ -41,6 +42,18 @@ describe('mailbox secrets and templates', () => {
     assert.equal(html.includes('cdn.example'), true);
     assert.equal(html.includes('javascript:'), false);
     assert.equal(html.includes('<style>'), true);
+  });
+
+  it('rewrites a stored image to a cid whatever the attribute order', () => {
+    const id = '11111111-1111-4111-8111-111111111111';
+    const altFirst = htmlWithCid(`<img alt="Logo" data-file-id="${id}">`);
+    assert.match(altFirst, new RegExp(`src="cid:img-${id}"`));
+    assert.equal(altFirst.includes('data-file-id'), false);
+    const extraSrc = htmlWithCid(`<img src="" alt="Logo" width="120" data-file-id="${id}">`);
+    assert.match(extraSrc, new RegExp(`src="cid:img-${id}"`));
+    assert.equal(extraSrc.includes('width="120"'), true);
+    assert.equal(extraSrc.includes('src=""'), false);
+    assert.deepEqual(emailImageFileIds(`<img alt="Logo" data-file-id="${id}">`), [id]);
   });
 
   it('uses the first matching rule email, otherwise the form email', () => {

@@ -56,8 +56,13 @@ export function fillTemplatePreview(
   });
 }
 
+/** Load private file images and put a real src on each img, in any attribute order. */
+export async function prepareEmailPreviewHtml(html: string): Promise<string> {
+  return inlineFileImages(html);
+}
+
 export async function openEmailPreviewTab(html: string): Promise<boolean> {
-  const prepared = await inlineFileImages(html);
+  const prepared = await prepareEmailPreviewHtml(html);
   const blob = new Blob([prepared], { type: 'text/html' });
   const url = URL.createObjectURL(blob);
   const opened = window.open(url, '_blank', 'noopener,noreferrer');
@@ -82,19 +87,30 @@ function escapeHtml(value: string) {
     .replaceAll('"', '&quot;');
 }
 
+const IMG_TAG = /<img\b([^>]*?)\/?>/gi;
+const FILE_ATTR = /data-file-id\s*=\s*["']([0-9a-f-]{36})["']/i;
+const SRC_OR_FILE = /\s(?:src|data-file-id)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+)/gi;
+
 async function inlineFileImages(html: string) {
-  const ids = [...html.matchAll(/data-file-id="([0-9a-f-]{36})"/gi)].map((match) => match[1] ?? '');
-  let next = html;
+  const ids = [...html.matchAll(/data-file-id\s*=\s*["']([0-9a-f-]{36})["']/gi)].map(
+    (match) => match[1] ?? '',
+  );
+  const sources = new Map<string, string>();
   for (const id of [...new Set(ids)].filter(Boolean)) {
     try {
       const blob = await apiGetBlob(`/api/files/${id}`);
-      const data = await blobToDataUrl(blob);
-      next = next.replaceAll(`data-file-id="${id}"`, `src="${data}" data-file-id="${id}"`);
+      sources.set(id.toLowerCase(), await blobToDataUrl(blob));
     } catch {
       // A missing file stays as a broken image in the preview.
     }
   }
-  return next;
+  return html.replace(IMG_TAG, (match, rest: string) => {
+    const file = rest.match(FILE_ATTR);
+    if (!file?.[1]) return match;
+    const src = sources.get(file[1].toLowerCase());
+    if (!src) return match;
+    return `<img${rest.replace(SRC_OR_FILE, '')} src="${src}">`;
+  });
 }
 
 function blobToDataUrl(blob: Blob) {
