@@ -14,6 +14,7 @@ import {
   verifyActingUserPassword,
 } from '../../lib/verify-acting-password.js';
 import * as accounts from './accounts.js';
+import * as deliver from './deliver.js';
 import * as templates from './templates.js';
 import {
   accountBodySchema,
@@ -21,6 +22,7 @@ import {
   accountUpdateSchema,
   idParamSchema,
   templateBodySchema,
+  templateTestSchema,
   templateUpdateSchema,
 } from './schema.js';
 
@@ -147,6 +149,21 @@ emailAccountsRouter.post(
 
 emailTemplatesRouter.use(requireAuth, requireUser, withTenantContext);
 
+emailTemplatesRouter.post(
+  '/test',
+  requireOrgAccess('full'),
+  validate({ body: templateTestSchema }),
+  async (req, res, next) => {
+    try {
+      const actor = userActor(req);
+      const data = await deliver.sendTemplateTest(actor.organizationId, req.body);
+      res.json({ data });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
 emailTemplatesRouter.get('/', requireOrgAccess('full'), async (req, res, next) => {
   try {
     const actor = userActor(req);
@@ -163,7 +180,9 @@ emailTemplatesRouter.get(
   async (req, res, next) => {
     try {
       const actor = userActor(req);
-      res.json({ data: await templates.getTemplate(actor.organizationId, req.params.id as string) });
+      res.json({
+        data: await templates.getTemplate(actor.organizationId, req.params.id as string),
+      });
     } catch (err) {
       next(err);
     }

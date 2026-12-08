@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Image from '@tiptap/extension-image';
@@ -66,6 +66,9 @@ export function EmailBodyEditor({
   onChange: (html: string) => void;
 }) {
   const sourceRef = useRef<HTMLTextAreaElement>(null);
+  const onChangeRef = useRef(onChange);
+  const syncing = useRef(0);
+  onChangeRef.current = onChange;
   const linkSelection = useRef<{ from: number; to: number; text: string } | null>(null);
   const [linkOpen, setLinkOpen] = useState(false);
   const [linkHref, setLinkHref] = useState('https://');
@@ -102,20 +105,33 @@ export function EmailBodyEditor({
         'aria-label': 'Email body',
       },
     },
-    onUpdate: ({ editor: current }) => onChange(current.getHTML()),
+    onUpdate: ({ editor: current }) => {
+      if (syncing.current > 0) return;
+      onChangeRef.current(current.getHTML());
+    },
   });
+
+  const applyExternal = useCallback((apply: () => void) => {
+    syncing.current += 1;
+    apply();
+    queueMicrotask(() => {
+      syncing.current = Math.max(0, syncing.current - 1);
+    });
+  }, []);
 
   useEffect(() => {
     if (!editor) return;
-    editor.setEditable(!disabled && !designed);
-  }, [disabled, designed, editor]);
+    applyExternal(() => editor.setEditable(!disabled && !designed));
+  }, [applyExternal, disabled, designed, editor]);
 
   useEffect(() => {
     if (!editor || designed) return;
     if (editor.getHTML() === (value || '<p></p>') || editor.getHTML() === value) return;
-    editor.commands.setContent(value || '', { emitUpdate: false });
-    showStoredEmailImages(editor.view.dom);
-  }, [designed, editor, value]);
+    applyExternal(() => {
+      editor.commands.setContent(value || '', { emitUpdate: false });
+      showStoredEmailImages(editor.view.dom);
+    });
+  }, [applyExternal, designed, editor, value]);
 
   useEffect(() => {
     if (looksLikeDesignedHtml(value)) setForceSource(true);

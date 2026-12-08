@@ -3,6 +3,7 @@ import type { EmailAccount, EmailProvider, Prisma, ZohoDataCenter } from '#prism
 import { decryptSecret, encryptSecret } from '../../lib/secret-box.js';
 import { prisma, withTenant } from '../../lib/prisma.js';
 import { writeAudit } from '../../lib/audit.js';
+import { recordStaffAudit } from '../../lib/staff-audit.js';
 import { badRequest, notFound } from '../../lib/errors.js';
 import {
   adminEmailAccountsUrl,
@@ -116,6 +117,14 @@ export async function createAccount(organizationId: string, userId: string, inpu
     targetId: created.id,
     metadata: { name: created.name, provider: created.provider },
   });
+  await recordStaffAudit({
+    organizationId: organizationId,
+    actorUserId: userId,
+    action: 'email_account.create',
+    targetType: 'email_account',
+    targetId: created.id,
+    summary: 'email_account.create',
+  });
   return toPublic(created);
 }
 
@@ -184,6 +193,14 @@ export async function updateAccount(
     targetId: updated.id,
     metadata: { name: updated.name, provider: updated.provider },
   });
+  await recordStaffAudit({
+    organizationId: organizationId,
+    actorUserId: userId,
+    action: 'email_account.update',
+    targetType: 'email_account',
+    targetId: updated.id,
+    summary: 'email_account.update',
+  });
   return toPublic(updated);
 }
 
@@ -250,6 +267,14 @@ export async function deleteAccount(organizationId: string, userId: string, id: 
     targetType: 'email_account',
     targetId: id,
     metadata: { name: existing.name },
+  });
+  await recordStaffAudit({
+    organizationId: organizationId,
+    actorUserId: userId,
+    action: 'email_account.delete',
+    targetType: 'email_account',
+    targetId: id,
+    summary: 'email_account.delete',
   });
   return { deleted: true as const };
 }
@@ -347,6 +372,14 @@ export async function completeConnect(currentUrl: URL): Promise<string> {
         targetType: 'email_account',
         targetId: row.accountId,
         metadata: { provider: row.account.provider },
+      });
+      await recordStaffAudit({
+        organizationId: row.organizationId,
+        actorUserId: row.userId,
+        action: 'email_account.connect',
+        targetType: 'email_account',
+        targetId: row.accountId,
+        summary: 'email_account.connect',
       });
       return adminEmailAccountsUrl({ email: 'connected' });
     } catch (err) {

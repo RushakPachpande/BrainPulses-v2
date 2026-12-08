@@ -1,5 +1,6 @@
 import { Prisma } from '#prisma';
 import { writeAudit } from '../../lib/audit.js';
+import { recordStaffAudit, staffSnapshot } from '../../lib/staff-audit.js';
 import { badRequest, conflict, forbidden, notFound } from '../../lib/errors.js';
 import { buildPage, listEnvelope, prismaCursorArgs } from '../../lib/pagination.js';
 import { hashPassword } from '../../lib/password.js';
@@ -43,6 +44,7 @@ export async function listUsers(
   actorRole: string,
 ) {
   const and: Prisma.MembershipWhereInput[] = [];
+  and.push({ role: { not: 'audit_admin' } });
   if (actorRole !== 'super_admin') {
     and.push({ role: { not: 'super_admin' } });
   }
@@ -89,7 +91,11 @@ export async function getMembership(
     where: { organizationId, id: membershipId },
     include: { user: true },
   });
-  if (!membership || (actorRole !== 'super_admin' && membership.role === 'super_admin')) {
+  if (
+    !membership ||
+    membership.role === 'audit_admin' ||
+    (actorRole !== 'super_admin' && membership.role === 'super_admin')
+  ) {
     throw notFound('User membership not found.');
   }
   return mapMembership(membership);
@@ -107,6 +113,13 @@ export async function inviteUser(
 
   const email = input.email.toLowerCase();
   let user = await prisma.user.findUnique({ where: { email } });
+  if (user) {
+    const hidden = await prisma.membership.findFirst({
+      where: { userId: user.id, role: 'audit_admin' },
+      select: { id: true },
+    });
+    if (hidden) throw conflict('That email cannot be invited.');
+  }
 
   if (!user) {
     user = await prisma.user.create({
@@ -139,6 +152,14 @@ export async function inviteUser(
       targetId: membership.id,
       metadata: { email },
     });
+    await recordStaffAudit({
+      organizationId: organizationId,
+      actorUserId: actorUserId,
+      action: 'user.invite',
+      targetType: 'membership',
+      targetId: membership.id,
+      summary: 'user.invite',
+    });
 
     return mapMembership(membership);
   } catch (err) {
@@ -167,7 +188,7 @@ export async function updateMembership(
     where: { organizationId, id: membershipId },
     include: { user: true },
   });
-  if (!existing) throw notFound('User membership not found.');
+  if (!existing || existing.role === 'audit_admin') throw notFound('User membership not found.');
 
   if (actorRole !== 'super_admin') {
     if (existing.role === 'super_admin') {
@@ -234,6 +255,44 @@ export async function updateMembership(
       targetId: membershipId,
       metadata: input,
     });
+    const profileChanged = input.name !== undefined || nextEmail !== undefined;
+    await recordStaffAudit({
+      organizationId,
+      actorUserId,
+      action: 'user.update',
+      targetType: 'membership',
+      targetId: membershipId,
+      summary: `Updated user ${membership.user.email}.`,
+      ...(profileChanged
+        ? {
+            changes: {
+              ...(input.name !== undefined
+                ? { name: { before: existing.user.name, after: membership.user.name } }
+                : {}),
+              ...(nextEmail !== undefined
+                ? { email: { before: existing.user.email, after: membership.user.email } }
+                : {}),
+            },
+          }
+        : staffSnapshot({
+            table: 'memberships',
+            op: 'update',
+            id: membershipId,
+            before: existing,
+            after: membership,
+            keys: [
+              'id',
+              'organizationId',
+              'userId',
+              'role',
+              'assessmentAccess',
+              'quizAccess',
+              'isActive',
+              'createdAt',
+              'updatedAt',
+            ],
+          })),
+    });
 
     return mapMembership(membership);
   } catch (err) {
@@ -271,7 +330,7 @@ export async function resetMembershipPassword(
     where: { organizationId, id: membershipId },
     include: { user: true },
   });
-  if (!existing) throw notFound('User membership not found.');
+  if (!existing || existing.role === 'audit_admin') throw notFound('User membership not found.');
 
   if (input.password !== input.confirmPassword) {
     throw badRequest('Passwords do not match.', { confirmPassword: 'Passwords do not match.' });
@@ -301,6 +360,14 @@ export async function resetMembershipPassword(
     targetId: existing.userId,
     metadata: { membershipId, mustChangePassword, self },
   });
+  await recordStaffAudit({
+    organizationId: organizationId,
+    actorUserId: actorUserId,
+    action: 'user.password_reset',
+    targetType: 'user',
+    targetId: existing.userId,
+    summary: 'user.password_reset',
+  });
 
   return { ok: true as const, self };
 }
@@ -315,7 +382,7 @@ export async function deleteUserCompletely(
     where: { organizationId, id: membershipId },
     include: { user: true },
   });
-  if (!existing) throw notFound('User membership not found.');
+  if (!existing || existing.role === 'audit_admin') throw notFound('User membership not found.');
 
   if (existing.userId === actorUserId) {
     throw forbidden('You cannot delete your own account.');
@@ -356,6 +423,14 @@ export async function deleteUserCompletely(
     targetType: 'user',
     targetId: userId,
     metadata: { email, membershipId },
+  });
+  await recordStaffAudit({
+    organizationId: organizationId,
+    actorUserId: actorUserId,
+    action: 'user.delete',
+    targetType: 'user',
+    targetId: userId,
+    summary: 'user.delete',
   });
 
   return { deleted: true, email };

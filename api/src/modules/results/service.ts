@@ -1,5 +1,6 @@
 import { Prisma, type AccessLevel, type ActivityKind, type MembershipRole } from '#prisma';
 import { writeAudit } from '../../lib/audit.js';
+import { recordStaffAudit } from '../../lib/staff-audit.js';
 import { invalidateDashboard } from '../../lib/cache.js';
 import { badRequest, notFound } from '../../lib/errors.js';
 import { buildPage, listEnvelope, prismaCursorArgs } from '../../lib/pagination.js';
@@ -178,6 +179,14 @@ export async function publishResult(
     targetId: id,
     metadata: { idempotencyKey },
   });
+  await recordStaffAudit({
+    organizationId: organizationId,
+    actorUserId: actor.userId,
+    action: 'result.publish',
+    targetType: 'result',
+    targetId: id,
+    summary: 'result.publish',
+  });
 
   return getResult(organizationId, actor, id);
 }
@@ -236,6 +245,14 @@ export async function regradeResult(
     targetId: id,
     metadata: input,
   });
+  await recordStaffAudit({
+    organizationId: organizationId,
+    actorUserId: actor.userId,
+    action: 'result.regrade',
+    targetType: 'result',
+    targetId: id,
+    summary: 'result.regrade',
+  });
 
   return getResult(organizationId, actor, id);
 }
@@ -288,6 +305,14 @@ export async function deleteResult(organizationId: string, actor: ResultsActor, 
       participantName: existing.participant.name,
       activityName: existing.activity.name,
     },
+  });
+  await recordStaffAudit({
+    organizationId: organizationId,
+    actorUserId: actor.userId,
+    action: 'result.delete',
+    targetType: 'result',
+    targetId: id,
+    summary: 'result.delete',
   });
   await invalidateDashboard(organizationId);
 

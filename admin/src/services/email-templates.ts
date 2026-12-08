@@ -17,6 +17,15 @@ export function getEmailTemplate(id: string, signal?: AbortSignal) {
   return apiGetData<EmailTemplate>(`/api/settings/email-templates/${id}`, { signal });
 }
 
+export function sendEmailTemplateTest(body: {
+  to: string;
+  html: string;
+  subject?: string;
+  formId?: string | null;
+}) {
+  return apiPostData<{ sent: true }>('/api/settings/email-templates/test', body);
+}
+
 export function createEmailTemplate(body: { name: string; html: string }) {
   return apiPostData<EmailTemplate>('/api/settings/email-templates', body);
 }

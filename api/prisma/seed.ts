@@ -513,8 +513,8 @@ const participantRoster: ParticipantSeed[] = [
 async function membership(
   organizationId: string,
   userId: string,
-  role: 'super_admin' | 'admin',
-  access: 'full' | 'view',
+  role: 'super_admin' | 'admin' | 'audit_admin',
+  access: 'full' | 'view' | 'none',
 ) {
   await prisma.membership.upsert({
     where: { organizationId_userId: { organizationId, userId } },
@@ -565,11 +565,17 @@ async function main() {
     update: { passwordHash, name: 'Aryan Verma', isActive: true },
     create: { email: 'viewer@brainpulses.com', name: 'Aryan Verma', passwordHash },
   });
+  const auditAdmin = await prisma.user.upsert({
+    where: { email: 'auditadmin@brainpulses.com' },
+    update: { passwordHash, name: 'Audit Admin', isActive: true, mustChangePassword: false },
+    create: { email: 'auditadmin@brainpulses.com', name: 'Audit Admin', passwordHash },
+  });
 
   for (const organizationId of [nextgen.id, greycaps.id]) {
     await membership(organizationId, superAdmin.id, 'super_admin', 'full');
     await membership(organizationId, admin.id, 'admin', 'full');
     await membership(organizationId, viewer.id, 'admin', 'view');
+    await membership(organizationId, auditAdmin.id, 'audit_admin', 'none');
   }
 
   const participants: { id: string }[] = [];
@@ -682,6 +688,7 @@ async function main() {
   console.log('  superadmin@brainpulses.com / Password123! (both orgs)');
   console.log('  admin@brainpulses.com / Password123! (both orgs)');
   console.log('  viewer@brainpulses.com / Password123! (view only, both orgs)');
+  console.log('  auditadmin@brainpulses.com / Password123! (audit admin, both orgs)');
   console.log('  Participant Unique ID: BP-24101');
   console.log('  Quiz: QZ-26001 Launch Quiz, bank QB-26001 (20 questions)');
 }

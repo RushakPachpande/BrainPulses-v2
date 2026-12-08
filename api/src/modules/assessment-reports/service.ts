@@ -1,5 +1,6 @@
 import type { AccessLevel, MembershipRole } from '#prisma';
 import { writeAudit } from '../../lib/audit.js';
+import { recordStaffAudit } from '../../lib/staff-audit.js';
 import { badRequest, notFound } from '../../lib/errors.js';
 import { prisma } from '../../lib/prisma.js';
 import { loadAttemptQuestions, loadParticipantProfiles } from '../../lib/report-export-data.js';
@@ -796,6 +797,14 @@ export async function publishRoundResults(
     targetType: 'activity_round',
     targetId: roundId,
   });
+  await recordStaffAudit({
+    organizationId: organizationId,
+    actorUserId: actor.userId,
+    action: 'assessment.round_results_publish',
+    targetType: 'activity_round',
+    targetId: roundId,
+    summary: 'assessment.round_results_publish',
+  });
   return { resultsPublishedAt: now.toISOString() };
 }
 
@@ -838,6 +847,14 @@ export async function unpublishRoundResults(
     action: 'assessment.round_results_unpublish',
     targetType: 'activity_round',
     targetId: roundId,
+  });
+  await recordStaffAudit({
+    organizationId: organizationId,
+    actorUserId: actor.userId,
+    action: 'assessment.round_results_unpublish',
+    targetType: 'activity_round',
+    targetId: roundId,
+    summary: 'assessment.round_results_unpublish',
   });
   return { resultsPublishedAt: null as string | null };
 }

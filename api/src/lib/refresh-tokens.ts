@@ -96,6 +96,13 @@ export async function revokeRefreshFamily(familyId: string, userId?: string): Pr
   }
 }
 
+export async function readRefreshSession(rawToken: string): Promise<RefreshSession | null> {
+  const redis = getRedis();
+  const payload = await redis.get(tokenKey(hashToken(rawToken)));
+  if (!payload) return null;
+  return JSON.parse(payload) as RefreshSession;
+}
+
 export async function revokeRefreshToken(rawToken: string): Promise<void> {
   const redis = getRedis();
   const tokenHash = hashToken(rawToken);

@@ -82,6 +82,16 @@ export const pageMeta: Record<string, PageMeta> = {
     title: 'Email templates',
     description: 'HTML email templates with variables for registration messages.',
   },
+  '/settings/audit-admins': {
+    crumb: 'BrainPulses / Audit admins',
+    title: 'Audit admins',
+    description: 'Accounts that can review this organization’s audit log.',
+  },
+  '/settings/audit-log': {
+    crumb: 'BrainPulses / Settings / Audit log',
+    title: 'Audit log',
+    description: 'Admin and super admin actions for this organization. Entries cannot be deleted.',
+  },
 };
 
 export function resolvePageMeta(pathname: string): PageMeta {
@@ -141,6 +151,13 @@ export function resolvePageMeta(pathname: string): PageMeta {
   }
   if (/^\/(assessments|quizzes)\/reports\/[^/]+$/.test(pathname)) {
     return { crumb: 'BrainPulses / Reports / Result', title: 'View Result' };
+  }
+  if (/^\/settings\/audit-log\/[^/]+$/.test(pathname)) {
+    return {
+      crumb: 'BrainPulses / Settings / Audit log / Event',
+      title: 'Audit event',
+      description: 'Who changed what, and whether that change can be rolled back.',
+    };
   }
   return pageMeta['/dashboard']!;
 }

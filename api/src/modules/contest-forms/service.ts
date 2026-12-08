@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import type { FlowStatus } from '#prisma';
 import { writeAudit } from '../../lib/audit.js';
+import { recordStaffAudit } from '../../lib/staff-audit.js';
 import { invalidateDashboard } from '../../lib/cache.js';
 import { badRequest, conflict, notFound } from '../../lib/errors.js';
 import { prisma } from '../../lib/prisma.js';
@@ -581,6 +582,14 @@ export async function updateFormRegistrant(
     targetId: submissionId,
     metadata: { formId, participantId: submission.participantId },
   });
+  await recordStaffAudit({
+    organizationId: organizationId,
+    actorUserId: actorUserId,
+    action: 'contest_form.registrant_update',
+    targetType: 'contest_form_submission',
+    targetId: submissionId,
+    summary: 'contest_form.registrant_update',
+  });
   return getFormRegistrant(organizationId, formId, submissionId);
 }
 
@@ -637,6 +646,14 @@ export async function createForm(organizationId: string, userId: string, input: 
     action: status === 'saved' ? 'contest_form.save' : 'contest_form.draft',
     targetType: 'contest_form',
     targetId: row.id,
+  });
+  await recordStaffAudit({
+    organizationId: organizationId,
+    actorUserId: userId,
+    action: status === 'saved' ? 'contest_form.save' : 'contest_form.draft',
+    targetType: 'contest_form',
+    targetId: row.id,
+    summary: status === 'saved' ? 'contest_form.save' : 'contest_form.draft',
   });
   return mapForm(await loadForm(organizationId, row.id));
 }
@@ -748,6 +765,14 @@ export async function updateForm(
     targetId: id,
     metadata: { startedActivitiesKept: kept },
   });
+  await recordStaffAudit({
+    organizationId: organizationId,
+    actorUserId: userId,
+    action: 'contest_form.update',
+    targetType: 'contest_form',
+    targetId: id,
+    summary: 'contest_form.update',
+  });
   return mapForm(await loadForm(organizationId, id));
 }
 
@@ -794,6 +819,14 @@ export async function regenerateLink(organizationId: string, userId: string, id:
     action: 'contest_form.regenerate_link',
     targetType: 'contest_form',
     targetId: id,
+  });
+  await recordStaffAudit({
+    organizationId: organizationId,
+    actorUserId: userId,
+    action: 'contest_form.regenerate_link',
+    targetType: 'contest_form',
+    targetId: id,
+    summary: 'contest_form.regenerate_link',
   });
   return mapForm(await loadForm(organizationId, id));
 }
@@ -945,6 +978,14 @@ export async function giveQuizzes(
     targetType: 'contest_form',
     targetId: id,
     metadata: { activityIds: added, emailed: false },
+  });
+  await recordStaffAudit({
+    organizationId: organizationId,
+    actorUserId: userId,
+    action: 'contest_form.give_quiz',
+    targetType: 'contest_form',
+    targetId: id,
+    summary: 'contest_form.give_quiz',
   });
   const form = mapForm(await loadForm(organizationId, id));
   return { form, added: added.length, registrationCount: submissions.length };
@@ -1336,6 +1377,14 @@ export async function deleteForm(organizationId: string, actorUserId: string, id
       contestName: existing.contest?.name ?? null,
       participantsRemoved,
     },
+  });
+  await recordStaffAudit({
+    organizationId: organizationId,
+    actorUserId: actorUserId,
+    action: 'contest_form.delete',
+    targetType: 'contest_form',
+    targetId: id,
+    summary: 'contest_form.delete',
   });
   await invalidateDashboard(organizationId);
   return { deleted: true as const, participantsRemoved };

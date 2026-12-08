@@ -50,7 +50,7 @@ export function ChangePasswordPage() {
           organization: result.session.organization,
           membership: {
             id: result.session.membership.id,
-            role: result.session.membership.role as 'super_admin' | 'admin',
+            role: result.session.membership.role as 'super_admin' | 'admin' | 'audit_admin',
             assessmentAccess: result.session.membership.assessmentAccess,
             quizAccess: result.session.membership.quizAccess,
           },

@@ -1,4 +1,5 @@
 import { writeAudit } from '../../lib/audit.js';
+import { recordStaffAudit } from '../../lib/staff-audit.js';
 import { badRequest, notFound, unprocessable } from '../../lib/errors.js';
 import { prisma } from '../../lib/prisma.js';
 import {
@@ -756,6 +757,14 @@ export async function confirmAssessmentImport(
     action: 'activity.import_questions',
     targetType: 'activity',
     targetId: activityId,
+  });
+  await recordStaffAudit({
+    organizationId: organizationId,
+    actorUserId: actorUserId,
+    action: 'activity.import_questions',
+    targetType: 'activity',
+    targetId: activityId,
+    summary: 'activity.import_questions',
   });
 
   const issues = [...validationIssues, ...duplicateIssues];

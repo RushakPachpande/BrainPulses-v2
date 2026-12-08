@@ -1,6 +1,7 @@
 import { Prisma, type AccessLevel, type ActivityKind, type MembershipRole } from '#prisma';
 import { activityStatusDisplay } from '../../lib/activity-status.js';
 import { writeAudit } from '../../lib/audit.js';
+import { recordStaffAudit, staffSnapshot } from '../../lib/staff-audit.js';
 import { invalidateDashboard } from '../../lib/cache.js';
 import { nextHumanCode } from '../../lib/codes.js';
 import { badRequest, conflict, forbidden, notFound } from '../../lib/errors.js';
@@ -557,6 +558,14 @@ export async function createActivity(
         targetType: 'activity',
         targetId: activity.id,
       });
+      await recordStaffAudit({
+        organizationId: organizationId,
+        actorUserId: actorUserId,
+        action: 'activity.create',
+        targetType: 'activity',
+        targetId: activity.id,
+        summary: 'activity.create',
+      });
       await invalidateDashboard(organizationId);
       return mapActivity(activity);
     }
@@ -607,6 +616,14 @@ export async function createActivity(
       action: 'activity.create',
       targetType: 'activity',
       targetId: activity.id,
+    });
+    await recordStaffAudit({
+      organizationId: organizationId,
+      actorUserId: actorUserId,
+      action: 'activity.create',
+      targetType: 'activity',
+      targetId: activity.id,
+      summary: 'activity.create',
     });
     await invalidateDashboard(organizationId);
     return mapActivity(withBanks);
@@ -753,6 +770,14 @@ export async function updateActivity(
     targetType: 'activity',
     targetId: id,
   });
+  await recordStaffAudit({
+    organizationId: organizationId,
+    actorUserId: actorUserId,
+    action: 'activity.update',
+    targetType: 'activity',
+    targetId: id,
+    summary: 'activity.update',
+  });
   await invalidateDashboard(organizationId);
   return mapActivity(saved);
 }
@@ -844,6 +869,22 @@ export async function publishActivity(
     targetId: id,
     metadata: { idempotencyKey },
   });
+  await recordStaffAudit({
+    organizationId,
+    actorUserId,
+    action: 'activity.publish',
+    targetType: 'activity',
+    targetId: id,
+    summary: `Published ${existing.name}.`,
+    ...staffSnapshot({
+      table: 'activities',
+      op: 'update',
+      id,
+      before: existing,
+      after: activity,
+      keys: ['id', 'organizationId', 'status', 'updatedAt'],
+    }),
+  });
   await invalidateDashboard(organizationId);
   return mapActivity(activity);
 }
@@ -890,6 +931,14 @@ export async function archiveActivity(
     action: 'activity.archive',
     targetType: 'activity',
     targetId: id,
+  });
+  await recordStaffAudit({
+    organizationId: organizationId,
+    actorUserId: actorUserId,
+    action: 'activity.archive',
+    targetType: 'activity',
+    targetId: id,
+    summary: 'activity.archive',
   });
   await invalidateDashboard(organizationId);
   return mapActivity(activity);
@@ -962,6 +1011,14 @@ export async function deleteActivity(
     targetId: id,
     metadata: { kind: existing.kind },
   });
+  await recordStaffAudit({
+    organizationId: organizationId,
+    actorUserId: actorUserId,
+    action: 'activity.delete',
+    targetType: 'activity',
+    targetId: id,
+    summary: 'activity.delete',
+  });
   await invalidateDashboard(organizationId);
   return { id, deleted: true as const };
 }
@@ -1009,6 +1066,14 @@ export async function deleteRound(
     targetType: 'activity_round',
     targetId: roundId,
     metadata: { activityId },
+  });
+  await recordStaffAudit({
+    organizationId: organizationId,
+    actorUserId: actorUserId,
+    action: 'activity.round_delete',
+    targetType: 'activity_round',
+    targetId: roundId,
+    summary: 'activity.round_delete',
   });
   await invalidateDashboard(organizationId);
   return { id: roundId, deleted: true as const };
@@ -1196,6 +1261,14 @@ export async function createRoundQuestion(
     targetType: 'question',
     targetId: question.id,
   });
+  await recordStaffAudit({
+    organizationId: organizationId,
+    actorUserId: actorUserId,
+    action: 'round.question.create',
+    targetType: 'question',
+    targetId: question.id,
+    summary: 'round.question.create',
+  });
 
   return {
     id: question.id,
@@ -1245,5 +1318,13 @@ export async function deleteRoundQuestion(
     action: 'round.question.delete',
     targetType: 'question',
     targetId: questionId,
+  });
+  await recordStaffAudit({
+    organizationId: organizationId,
+    actorUserId: actorUserId,
+    action: 'round.question.delete',
+    targetType: 'question',
+    targetId: questionId,
+    summary: 'round.question.delete',
   });
 }

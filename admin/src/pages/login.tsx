@@ -20,11 +20,18 @@ import { useAuth } from '@/contexts/auth-context';
 export function LoginPage() {
   const auth = useAuth();
   const location = useLocation();
-  const from =
+  const requested =
     (location.state as { from?: string } | null)?.from &&
     (location.state as { from?: string }).from !== '/login'
       ? (location.state as { from: string }).from
       : '/dashboard';
+  const from =
+    auth.status === 'authenticated' &&
+    auth.membership.role === 'audit_admin' &&
+    requested !== '/change-password' &&
+    !requested.startsWith('/settings/audit-')
+      ? '/settings/audit-log'
+      : requested;
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');

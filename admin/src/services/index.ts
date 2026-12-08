@@ -830,6 +830,51 @@ export async function resetUserPassword(
   return apiPostData<{ ok: true; self: boolean }>(`/api/users/${membershipId}/password`, payload);
 }
 
+export async function getAuditAdmins(signal?: AbortSignal): Promise<AdminUser[]> {
+  if (useFixtures) return [];
+  const rows = await apiGetList<ApiUserRow>('/api/audit-admins', { limit: 100 }, { signal });
+  return rows.map(mapUserFromApi);
+}
+
+export async function createAuditAdmin(payload: {
+  name: string;
+  email: string;
+  password: string;
+  isActive: boolean;
+}) {
+  const data = await apiPostData('/api/audit-admins', payload);
+  invalidateAdmin(['auditAdmins']);
+  return data;
+}
+
+export async function updateAuditAdmin(
+  membershipId: string,
+  payload: { name?: string; email?: string; isActive?: boolean },
+) {
+  const data = await apiPatchData(`/api/audit-admins/${membershipId}`, payload);
+  invalidateAdmin(['auditAdmins']);
+  return data;
+}
+
+export async function resetAuditAdminPassword(
+  membershipId: string,
+  payload: { password: string; confirmPassword: string; mustChangePassword: boolean },
+) {
+  return apiPostData<{ ok: true; self: boolean }>(
+    `/api/audit-admins/${membershipId}/password`,
+    payload,
+  );
+}
+
+export async function deleteAuditAdmin(membershipId: string, password: string) {
+  const body = await apiRequest<{ data: { deleted: true; email: string } }>(
+    `/api/audit-admins/${membershipId}`,
+    { method: 'DELETE', body: JSON.stringify({ password }) },
+  );
+  invalidateAdmin(['auditAdmins']);
+  return body.data;
+}
+
 /** Change the signed-in user's password. Forced change returns a new session. */
 export async function changeOwnPassword(payload: {
   currentPassword?: string;
@@ -1403,4 +1448,70 @@ export async function getRegistration(
   const found = rows.find((r) => r.registrationId === registrationId);
   if (!found) throw new Error('Registration not found');
   return found;
+}
+
+export type StaffAuditChange = { before: unknown; after: unknown };
+
+export type StaffAuditRow = {
+  id: string;
+  actorUserId: string;
+  actorName: string;
+  actorEmail: string;
+  actorRole: string;
+  action: string;
+  targetType: string;
+  targetId: string | null;
+  summary: string;
+  changes: Record<string, StaffAuditChange>;
+  reversible: boolean;
+  reason: string | null;
+  createdAt: string;
+  rollbackAvailable?: boolean;
+  rollbackBlock?: string | null;
+};
+
+export type StaffAuditQuery = {
+  page?: number;
+  limit?: number;
+  q?: string;
+  actorUserId?: string;
+  action?: string;
+  targetType?: string;
+  reversible?: '' | 'true' | 'false';
+  from?: string;
+  to?: string;
+};
+
+function staffAuditParams(query: StaffAuditQuery) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined && value !== '') params.set(key, String(value));
+  }
+  return params;
+}
+
+export async function getStaffAudit(query: StaffAuditQuery, signal?: AbortSignal) {
+  const params = staffAuditParams(query);
+  return apiRequest<{
+    data: StaffAuditRow[];
+    page: { page: number; limit: number; total: number; pageCount: number };
+  }>(`/api/staff-audit?${params.toString()}`, signal ? { signal } : undefined);
+}
+
+export async function getStaffAuditEvent(id: string, signal?: AbortSignal) {
+  return apiGetData<StaffAuditRow>(`/api/staff-audit/${id}`, { signal });
+}
+
+export async function exportStaffAudit(
+  format: 'csv' | 'xlsx' | 'pdf' | 'json' | 'xml' | 'html' | 'md',
+  query: StaffAuditQuery,
+) {
+  const params = staffAuditParams(query);
+  params.set('format', format);
+  const extension = format === 'xlsx' ? 'xlsx' : format;
+  await apiDownloadBlob(`/api/staff-audit/export?${params.toString()}`, `staff-audit.${extension}`);
+}
+
+export async function rollbackStaffAudit(id: string, confirmation: string) {
+  return apiPostData<{ rolledBack: boolean }>(`/api/staff-audit/${id}/rollback`, { confirmation });
 }

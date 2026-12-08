@@ -1,5 +1,6 @@
 import { Prisma, type AccessLevel, type ActivityKind, type MembershipRole } from '#prisma';
 import { writeAudit } from '../../lib/audit.js';
+import { recordStaffAudit, staffSnapshot } from '../../lib/staff-audit.js';
 import { nextHumanCode } from '../../lib/codes.js';
 import { conflict, forbidden, notFound, unprocessable } from '../../lib/errors.js';
 import { buildPage, listEnvelope, prismaCursorArgs } from '../../lib/pagination.js';
@@ -267,6 +268,34 @@ export async function createBank(
       targetType: 'question_bank',
       targetId: bank.id,
     });
+    await recordStaffAudit({
+      organizationId,
+      actorUserId,
+      action: 'bank.create',
+      targetType: 'question_bank',
+      targetId: bank.id,
+      summary: `Created question bank “${bank.name}”.`,
+      ...staffSnapshot({
+        table: 'question_banks',
+        op: 'create',
+        id: bank.id,
+        before: null,
+        after: bank,
+        keys: [
+          'id',
+          'organizationId',
+          'kind',
+          'code',
+          'name',
+          'description',
+          'presentation',
+          'status',
+          'origin',
+          'createdAt',
+          'updatedAt',
+        ],
+      }),
+    });
     return mapBank(bank);
   } catch (err) {
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
@@ -309,6 +338,34 @@ export async function updateBank(
     action: 'bank.update',
     targetType: 'question_bank',
     targetId: id,
+  });
+  await recordStaffAudit({
+    organizationId,
+    actorUserId,
+    action: 'bank.update',
+    targetType: 'question_bank',
+    targetId: id,
+    summary: `Updated question bank “${bank.name}”.`,
+    ...staffSnapshot({
+      table: 'question_banks',
+      op: 'update',
+      id,
+      before: existing,
+      after: bank,
+      keys: [
+        'id',
+        'organizationId',
+        'kind',
+        'code',
+        'name',
+        'description',
+        'presentation',
+        'status',
+        'origin',
+        'createdAt',
+        'updatedAt',
+      ],
+    }),
   });
   return mapBank(bank);
 }
@@ -470,6 +527,14 @@ export async function createQuestion(
       targetType: 'question',
       targetId: question.id,
     });
+    await recordStaffAudit({
+      organizationId: organizationId,
+      actorUserId: actorUserId,
+      action: 'question.create',
+      targetType: 'question',
+      targetId: question.id,
+      summary: 'question.create',
+    });
   }
 
   return mapQuestionAdmin({
@@ -626,6 +691,14 @@ export async function updateQuestion(
       targetId: questionId,
       metadata: { version: nextVersion },
     });
+    await recordStaffAudit({
+      organizationId: organizationId,
+      actorUserId: actorUserId,
+      action: 'question.update',
+      targetType: 'question',
+      targetId: questionId,
+      summary: 'question.update',
+    });
   } else if (input.isActive !== undefined) {
     await prisma.question.update({
       where: { id: questionId },
@@ -640,6 +713,14 @@ export async function updateQuestion(
       targetType: 'question',
       targetId: questionId,
       metadata: { isActive: input.isActive },
+    });
+    await recordStaffAudit({
+      organizationId: organizationId,
+      actorUserId: actorUserId,
+      action: 'question.update',
+      targetType: 'question',
+      targetId: questionId,
+      summary: 'question.update',
     });
   }
 
@@ -698,6 +779,14 @@ export async function setBankQuestionsActive(
     targetType: 'question_bank',
     targetId: bankId,
     metadata: { ids: input.ids, isActive: input.isActive, updated: result.count },
+  });
+  await recordStaffAudit({
+    organizationId: organizationId,
+    actorUserId: actorUserId,
+    action: input.isActive ? 'question.bulk_activate' : 'question.bulk_deactivate',
+    targetType: 'question_bank',
+    targetId: bankId,
+    summary: input.isActive ? 'question.bulk_activate' : 'question.bulk_deactivate',
   });
 
   return { updated: result.count };
@@ -767,6 +856,14 @@ export async function deleteBankQuestion(
     targetId: questionId,
     metadata: { bankId },
   });
+  await recordStaffAudit({
+    organizationId: organizationId,
+    actorUserId: actorUserId,
+    action: 'question.delete',
+    targetType: 'question',
+    targetId: questionId,
+    summary: 'question.delete',
+  });
 }
 
 export async function deleteBankQuestions(
@@ -795,6 +892,14 @@ export async function deleteBankQuestions(
     targetType: 'question_bank',
     targetId: bankId,
     metadata: { ids: uniqueIds, deleted: result.count },
+  });
+  await recordStaffAudit({
+    organizationId: organizationId,
+    actorUserId: actorUserId,
+    action: 'question.bulk_delete',
+    targetType: 'question_bank',
+    targetId: bankId,
+    summary: 'question.bulk_delete',
   });
 
   return { deleted: result.count };
@@ -987,6 +1092,14 @@ async function importFromRows(
       result: JSON.parse(JSON.stringify(result)),
     } as Prisma.InputJsonValue,
   });
+  await recordStaffAudit({
+    organizationId: organizationId,
+    actorUserId: actorUserId,
+    action: 'bank.import',
+    targetType: 'question_bank',
+    targetId: bankId,
+    summary: 'bank.import',
+  });
   return result;
 }
 
@@ -1039,6 +1152,14 @@ export async function exportQuestionsWorkbook(
     targetType: 'question_bank',
     targetId: bankId,
     metadata: { format: 'xlsx', count: questions.length },
+  });
+  await recordStaffAudit({
+    organizationId: organizationId,
+    actorUserId: actorUserId,
+    action: 'bank.export',
+    targetType: 'question_bank',
+    targetId: bankId,
+    summary: 'bank.export',
   });
   return buffer;
 }

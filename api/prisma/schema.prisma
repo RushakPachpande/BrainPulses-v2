@@ -10,6 +10,7 @@ datasource db {
 enum MembershipRole {
   super_admin
   admin
+  audit_admin
 }
 
 enum AccessLevel {
@@ -904,6 +905,32 @@ model ContestEmailLog {
   @@index([organizationId, formId, createdAt])
   @@index([submissionId, kind])
   @@map("contest_email_logs")
+}
+
+/// Append-only staff history. No foreign keys, so user or organization deletes cannot change it.
+model StaffAuditLog {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  actorUserId    String   @map("actor_user_id") @db.Uuid
+  actorName      String   @map("actor_name")
+  actorEmail     String   @map("actor_email")
+  actorRole      String   @map("actor_role")
+  action         String
+  targetType     String   @map("target_type")
+  targetId       String?  @map("target_id")
+  summary        String
+  changes        Json
+  snapshot       Json?
+  reversible     Boolean
+  reason         String?
+  searchText     String   @map("search_text") @db.Text
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([organizationId, createdAt])
+  @@index([organizationId, actorUserId])
+  @@index([organizationId, action])
+  @@index([organizationId, targetType, targetId])
+  @@map("staff_audit_logs")
 }
 
 model AuditEvent {

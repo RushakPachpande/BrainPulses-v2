@@ -508,6 +508,46 @@ export async function sendRegistrationTest(
   return { sent: true as const };
 }
 
+export async function sendTemplateTest(
+  organizationId: string,
+  input: { html: string; to: string; subject?: string; formId?: string | null },
+) {
+  const to = input.to.trim();
+  if (!to)
+    throw badRequest('Enter an email address for the test.', { to: 'Enter an email address.' });
+  const html = input.html.trim();
+  if (!html) throw badRequest('Add the email HTML before sending a test.');
+  const accountId = await resolveAccountId(organizationId, null);
+  if (!accountId) throw badRequest('Choose a connected email account first.');
+  const account = await prisma.emailAccount.findFirst({ where: { organizationId, id: accountId } });
+  if (!account || account.connectionStatus !== 'connected') {
+    throw badRequest('Connect this account before sending a test.');
+  }
+  const subject = (input.subject?.trim() || 'Template test').slice(0, 160);
+  const rendered = input.formId
+    ? await previewRegistrationCopy(organizationId, input.formId, { subject, body: html })
+    : renderEmail(
+        { subject, body: html },
+        {
+          ...SAMPLE_PLACEHOLDERS,
+          login_link: participantLoginUrl(),
+          quiz_link: participantQuizUrl(),
+        },
+      );
+  const images = await loadImages(organizationId, rendered.html);
+  const result = await deliverMessage(organizationId, account.id, {
+    fromName: account.senderName,
+    fromAddress: account.connectedAddress ?? '',
+    to,
+    subject: rendered.subject,
+    html: rendered.html,
+    text: rendered.text,
+    images,
+  });
+  if (result.status !== 'sent') throw badRequest(result.reason);
+  return { sent: true as const };
+}
+
 export async function resendRegistrationEmail(
   organizationId: string,
   formId: string,

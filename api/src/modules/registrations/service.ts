@@ -1,6 +1,7 @@
 import { stringify } from 'csv-stringify/sync';
 import { Prisma, type AccessLevel, type ActivityKind, type MembershipRole } from '#prisma';
 import { writeAudit } from '../../lib/audit.js';
+import { recordStaffAudit } from '../../lib/staff-audit.js';
 import { invalidateDashboard } from '../../lib/cache.js';
 import { sanitizeCsvCell } from '../../lib/csv.js';
 import { badRequest, conflict, notFound } from '../../lib/errors.js';
@@ -281,6 +282,14 @@ export async function assign(
     targetId: activityId,
     metadata: { idempotencyKey, participantIds, result: results },
   });
+  await recordStaffAudit({
+    organizationId: organizationId,
+    actorUserId: actor.userId,
+    action: 'registration.assign',
+    targetType: 'activity',
+    targetId: activityId,
+    summary: 'registration.assign',
+  });
 
   return results;
 }
@@ -479,6 +488,14 @@ export async function createManual(
       targetId: created.participant.id,
       metadata: { code: created.participant.code, activityId: activity.id, formId },
     });
+    await recordStaffAudit({
+      organizationId: organizationId,
+      actorUserId: actor.userId,
+      action: 'registration.manual',
+      targetType: 'participant',
+      targetId: created.participant.id,
+      summary: 'registration.manual',
+    });
     await invalidateDashboard(organizationId);
     return {
       participantId: created.participant.id,
@@ -519,6 +536,14 @@ export async function unassign(
     targetId: activityId,
     metadata: { participantIds },
   });
+  await recordStaffAudit({
+    organizationId: organizationId,
+    actorUserId: actor.userId,
+    action: 'registration.unassign',
+    targetType: 'activity',
+    targetId: activityId,
+    summary: 'registration.unassign',
+  });
 
   return { ok: true, count: participantIds.length };
 }
@@ -557,6 +582,14 @@ export async function exportCsv(
     action: 'registration.export',
     targetType: 'activity',
     targetId: activityId,
+  });
+  await recordStaffAudit({
+    organizationId: organizationId,
+    actorUserId: actor.userId,
+    action: 'registration.export',
+    targetType: 'activity',
+    targetId: activityId,
+    summary: 'registration.export',
   });
 
   return csv;

@@ -29,7 +29,6 @@ import { emailNeedsNewTab, openEmailPreviewTab } from '@/lib/email-preview';
 import { previewContestEmail, sendContestEmailTest } from '@/services/contest-forms';
 
 const NONE = '__default__';
-const NO_TEMPLATE = '__none__';
 
 export function RegistrationEmailCard({
   formId,
@@ -63,6 +62,7 @@ export function RegistrationEmailCard({
   const previewRef = useRef<HTMLDivElement>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [busy, setBusy] = useState(false);
+  const [templateId, setTemplateId] = useState('');
   const [testTo, setTestTo] = useState(() =>
     auth.status === 'authenticated' ? auth.user.email : '',
   );
@@ -181,20 +181,19 @@ export function RegistrationEmailCard({
           <Field>
             <FieldLabel>Apply template</FieldLabel>
             <Select
-              value={NO_TEMPLATE}
+              value={templateId}
               onValueChange={(value) => {
-                if (value === NO_TEMPLATE) return;
                 const chosen = templates.data?.find((item) => item.id === value);
                 if (!chosen) return;
+                setTemplateId(chosen.id);
                 onChange({ emailBody: chosen.html });
                 toast.success(`Copied “${chosen.name}” into this email.`);
               }}
             >
-              <SelectTrigger aria-label="Apply template">
-                <SelectValue placeholder="Copy from library" />
+              <SelectTrigger aria-label="Apply template" className="w-full">
+                <SelectValue placeholder="Copy from library…" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={NO_TEMPLATE}>Copy from library…</SelectItem>
                 {(templates.data ?? []).map((template) => (
                   <SelectItem key={template.id} value={template.id}>
                     {template.name}

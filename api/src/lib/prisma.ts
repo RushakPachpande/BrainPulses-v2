@@ -7,7 +7,20 @@ import { withTenantOrganization } from './tenant-scope.js';
 
 export type TenantContext = {
   organizationId: string;
+  /** Cross-organization work, such as copying an audit admin into every org they audit. */
+  unbound?: boolean;
 };
+
+function activeTenant() {
+  const ctx = tenantStore.getStore();
+  if (!ctx || ctx.unbound) return undefined;
+  return ctx;
+}
+
+/** Runs queries without the request organization filter. The callback stays async so the store follows Prisma awaits. */
+export function withoutTenant<T>(fn: () => Promise<T>): Promise<T> {
+  return tenantStore.run({ organizationId: '', unbound: true }, async () => fn());
+}
 
 export const tenantStore = new AsyncLocalStorage<TenantContext>();
 
@@ -50,7 +63,7 @@ const FILTER_OPS = new Set([
 ]);
 
 function ensureOrgInWhere(model: string, args: { where?: Record<string, unknown> }) {
-  const ctx = tenantStore.getStore();
+  const ctx = activeTenant();
   if (!ctx) return;
   if (!TENANT_MODELS.has(model)) return;
 
@@ -67,7 +80,7 @@ function injectOrgOnCreate(
   model: string,
   args: { data?: Record<string, unknown> | Record<string, unknown>[] },
 ) {
-  const ctx = tenantStore.getStore();
+  const ctx = activeTenant();
   if (!ctx) return;
   if (!TENANT_MODELS.has(model)) return;
   if (!args.data) return;
@@ -101,7 +114,7 @@ function flattenCompoundUniqueWhere(where: Record<string, unknown>): Record<stri
 }
 
 function assertResultOrg(model: string, result: unknown) {
-  const ctx = tenantStore.getStore();
+  const ctx = activeTenant();
   if (!ctx || !TENANT_MODELS.has(model) || result == null) return result;
   if (typeof result === 'object' && 'organizationId' in result) {
     const orgId = (result as { organizationId: string }).organizationId;
@@ -163,7 +176,7 @@ export const prisma = basePrisma.$extends({
     $allModels: {
       async $allOperations({ model, operation, args, query }) {
         const modelName = model.charAt(0).toLowerCase() + model.slice(1);
-        const ctx = tenantStore.getStore();
+        const ctx = activeTenant();
 
         if (FILTER_OPS.has(operation)) {
           ensureOrgInWhere(modelName, args as { where?: Record<string, unknown> });
